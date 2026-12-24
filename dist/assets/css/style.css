@@ -2099,3 +2099,7 @@ body.has-offline-banner .pos-cart-items {
   padding: 3px 8px !important;
   background: #f8f9fc;
 }
+
+.confirm-body {
+  white-space: pre-line;
+}

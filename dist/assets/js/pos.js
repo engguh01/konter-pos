@@ -821,7 +821,11 @@ async function checkPosUpdate() {
     if (!info) {
       showToast('Aplikasi sudah versi terbaru', 'success');
     } else {
-      const ok = await showConfirm(`Update Konter POS v${info.version} tersedia. Unduh & pasang sekarang?`);
+      const notes = (info.body || '').trim();
+      const confirmMsg = `Update Konter POS v${info.version} tersedia.` +
+        (notes ? `\n\nChangelog:\n${notes}` : '') +
+        `\n\nUnduh & pasang sekarang?`;
+      const ok = await showConfirm(confirmMsg);
       if (ok) {
         showToast('Mengunduh update, aplikasi akan restart otomatis...', 'info');
         await db.installAppUpdate();

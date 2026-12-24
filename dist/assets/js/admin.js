@@ -1442,8 +1442,15 @@ async function checkAppUpdateAdmin() {
       statusEl.innerHTML = '<span class="text-success"><i class="bi bi-check-circle"></i> Aplikasi sudah menggunakan versi terbaru.</span>';
       showToast('Aplikasi sudah versi terbaru', 'success');
     } else {
-      statusEl.innerHTML = `<span class="text-primary fw-semibold">Update v${escapeHtml(info.version)} tersedia!</span>`;
-      const ok = await showConfirm(`Update Konter POS v${info.version} tersedia (saat ini v${info.current_version}). Unduh & pasang sekarang? Data POS Anda tetap aman.`);
+      const notes = (info.body || '').trim();
+      const notesHtml = notes
+        ? `<div class="mt-2 p-2 bg-light rounded border small" style="white-space:pre-line;max-height:140px;overflow-y:auto;">${escapeHtml(notes)}</div>`
+        : '';
+      statusEl.innerHTML = `<span class="text-primary fw-semibold">Update v${escapeHtml(info.version)} tersedia!</span>${notesHtml}`;
+      const confirmMsg = `Update Konter POS v${info.version} tersedia (saat ini v${info.current_version}).` +
+        (notes ? `\n\nChangelog:\n${notes}` : '') +
+        `\n\nUnduh & pasang sekarang? Data POS Anda tetap aman.`;
+      const ok = await showConfirm(confirmMsg);
       if (ok) {
         btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Mengunduh & memasang...';
         statusEl.textContent = 'Sedang mengunduh pembaruan, aplikasi akan restart otomatis setelah selesai...';
