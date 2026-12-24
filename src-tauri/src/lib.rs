@@ -1,3 +1,5 @@
+mod escpos;
+
 use std::fs;
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
@@ -202,7 +204,10 @@ fn db_migrations() -> Vec<Migration> {
                 ('receipt_footer_1', 'Terima Kasih'),
                 ('receipt_footer_2', 'Barang yang sudah dibeli tidak dapat dikembalikan'),
                 ('print_copy', '1'),
-                ('low_stock_threshold', '3');
+                ('low_stock_threshold', '3'),
+                ('printer_mode', 'dialog'),
+                ('printer_name', ''),
+                ('open_drawer', '0');
         "#,
         kind: MigrationKind::Up,
     }]
@@ -221,7 +226,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_db_path,
             backup_database_dialog,
-            restore_database_dialog
+            restore_database_dialog,
+            escpos::list_printers,
+            escpos::print_escpos_receipt,
+            escpos::test_escpos_printer
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

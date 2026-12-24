@@ -12,7 +12,10 @@ const DEFAULT_SETTINGS = {
   receipt_footer_1: 'Terima Kasih',
   receipt_footer_2: 'Barang yang sudah dibeli tidak dapat dikembalikan',
   print_copy: '1',
-  low_stock_threshold: '3'
+  low_stock_threshold: '3',
+  printer_mode: 'dialog',
+  printer_name: '',
+  open_drawer: '0'
 };
 
 const DEFAULT_CATEGORIES = [
@@ -1043,5 +1046,21 @@ const db = {
   async restoreDatabase() {
     if (!isTauriEnv()) throw new Error('Restore file .db hanya tersedia di aplikasi desktop Tauri.');
     return tauriInvoke('restore_database_dialog');
+  },
+
+  // ── Native ESC/POS Direct Print (Tauri Windows) ──
+  async listPrinters() {
+    if (!isTauriEnv()) return [];
+    return tauriInvoke('list_printers');
+  },
+
+  async printEscposReceipt(printerName, payload) {
+    if (!isTauriEnv()) throw new Error('Direct print ESC/POS hanya tersedia di aplikasi desktop Tauri.');
+    return tauriInvoke('print_escpos_receipt', { printerName, payload });
+  },
+
+  async testEscposPrinter(printerName, storeName, openDrawer) {
+    if (!isTauriEnv()) throw new Error('Tes printer ESC/POS hanya tersedia di aplikasi desktop Tauri.');
+    return tauriInvoke('test_escpos_printer', { printerName, storeName, openDrawer: !!openDrawer });
   }
 };

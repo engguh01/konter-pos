@@ -94,7 +94,55 @@ function setPageHeight(doc) {
   doc.head.appendChild(style);
 }
 
-function printReceipt(transaction, items) {
+async function printReceipt(transaction, items) {
+  // Jika berjalan di desktop Tauri & mode ESC/POS aktif -> kirim langsung ke printer thermal tanpa popup
+  if (typeof db !== 'undefined' && db.isTauri && db.isTauri() && STORE_INFO.printerMode === 'escpos' && STORE_INFO.printerName) {
+    try {
+      const dateStr = new Date(transaction.created_at).toLocaleString('id-ID', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+      const payload = {
+        store_name: STORE_INFO.name || 'KONTER POS',
+        store_address: STORE_INFO.address || '',
+        store_phone: STORE_INFO.phone || '',
+        footer_1: STORE_INFO.footer1 || '',
+        footer_2: STORE_INFO.footer2 || '',
+        transaction_id: Number(transaction.id) || 0,
+        date_str: dateStr,
+        payment_method: transaction.payment_method || 'tunai',
+        subtotal: Number(transaction.total_amount || 0) + Number(transaction.discount || 0),
+        discount: Number(transaction.discount || 0),
+        total_amount: Number(transaction.total_amount || 0),
+        paid_amount: Number(transaction.paid_amount || 0),
+        change_amount: Number(transaction.change_amount || 0),
+        items: (items || []).map(it => ({
+          product_name: it.product_name || '',
+          price: Number(it.price || 0),
+          quantity: Number(it.quantity || 1),
+          subtotal: Number(it.subtotal || 0),
+          note: it.note || ''
+        })),
+        print_copy: !!STORE_INFO.printCopy,
+        open_drawer: !!STORE_INFO.openDrawer
+      };
+      await db.printEscposReceipt(STORE_INFO.printerName, payload);
+      if (typeof showToast === 'function') {
+        showToast('Struk dicetak ke ' + STORE_INFO.printerName, 'success');
+      }
+      return;
+    } catch (err) {
+      console.error('ESC/POS print error:', err);
+      if (typeof showToast === 'function') {
+        showToast('Gagal direct print ESC/POS: ' + err, 'error');
+      }
+      return;
+    }
+  }
+
   function buildDoc(doc, isCopy) {
     doc.open();
     doc.write(`

@@ -1329,6 +1329,32 @@ async function deleteUser(id) {
 }
 
 // ===================== SETTINGS & BACKUP =====================
+function toggleEscposFields() {
+  const mode = document.getElementById('setPrinterMode').value;
+  const isEscpos = mode === 'escpos';
+  document.getElementById('escposPrinterGroup').style.opacity = isEscpos ? '1' : '0.55';
+  document.getElementById('escposDrawerGroup').style.opacity = isEscpos ? '1' : '0.55';
+}
+
+async function refreshPrintersList(selectedName) {
+  const sel = document.getElementById('setPrinterName');
+  const current = selectedName !== undefined ? selectedName : sel.value;
+  try {
+    const printers = await db.listPrinters();
+    let html = '<option value="">-- Pilih Printer --</option>';
+    printers.forEach(p => {
+      html += `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`;
+    });
+    if (current && !printers.includes(current)) {
+      html += `<option value="${escapeHtml(current)}">${escapeHtml(current)} (tersimpan)</option>`;
+    }
+    sel.innerHTML = html;
+    sel.value = current || '';
+  } catch (err) {
+    console.warn('List printers error:', err);
+  }
+}
+
 async function loadSettingsPage() {
   try {
     const s = await db.getSettings();
@@ -1339,6 +1365,10 @@ async function loadSettingsPage() {
     document.getElementById('setFooter2').value = s.receipt_footer_2 || '';
     document.getElementById('setLowStock').value = s.low_stock_threshold || '3';
     document.getElementById('setPrintCopy').checked = s.print_copy !== '0';
+    document.getElementById('setPrinterMode').value = s.printer_mode || 'dialog';
+    document.getElementById('setOpenDrawer').checked = s.open_drawer === '1';
+    await refreshPrintersList(s.printer_name || '');
+    toggleEscposFields();
 
     const dbPath = await db.getDbPath();
     document.getElementById('dbPathDisplay').textContent = dbPath;
@@ -1346,6 +1376,7 @@ async function loadSettingsPage() {
     const isDesktop = db.isTauri();
     document.getElementById('btnBackupDb').disabled = !isDesktop;
     document.getElementById('btnRestoreDb').disabled = !isDesktop;
+    document.getElementById('btnTestPrinter').disabled = !isDesktop;
   } catch (err) {
     console.error('Load settings error:', err);
   }
@@ -1354,6 +1385,12 @@ async function loadSettingsPage() {
 async function saveStoreSettings() {
   const storeName = document.getElementById('setStoreName').value.trim();
   if (!storeName) { showToast('Nama konter tidak boleh kosong', 'warning'); return; }
+  const printerMode = document.getElementById('setPrinterMode').value;
+  const printerName = document.getElementById('setPrinterName').value;
+  if (printerMode === 'escpos' && !printerName && db.isTauri()) {
+    showToast('Pilih printer Windows terlebih dahulu untuk mode Direct Print ESC/POS', 'warning');
+    return;
+  }
   try {
     await db.saveSettings({
       store_name: storeName,
@@ -1362,7 +1399,10 @@ async function saveStoreSettings() {
       receipt_footer_1: document.getElementById('setFooter1').value.trim(),
       receipt_footer_2: document.getElementById('setFooter2').value.trim(),
       low_stock_threshold: String(parseInt(document.getElementById('setLowStock').value, 10) || 3),
-      print_copy: document.getElementById('setPrintCopy').checked ? '1' : '0'
+      print_copy: document.getElementById('setPrintCopy').checked ? '1' : '0',
+      printer_mode: printerMode,
+      printer_name: printerName,
+      open_drawer: document.getElementById('setOpenDrawer').checked ? '1' : '0'
     });
     await loadStoreInfo();
     loadDashboard();
@@ -1370,6 +1410,22 @@ async function saveStoreSettings() {
     showToast('Pengaturan konter berhasil disimpan', 'success');
   } catch (err) {
     showToast('Gagal menyimpan pengaturan: ' + err.message, 'error');
+  }
+}
+
+async function testEscposPrinterBtn() {
+  const printerName = document.getElementById('setPrinterName').value;
+  const storeName = document.getElementById('setStoreName').value.trim() || STORE_INFO.name;
+  const openDrawer = document.getElementById('setOpenDrawer').checked;
+  if (!printerName) {
+    showToast('Pilih printer Windows terlebih dahulu', 'warning');
+    return;
+  }
+  try {
+    await db.testEscposPrinter(printerName, storeName, openDrawer);
+    showToast('Tes cetak ESC/POS berhasil dikirim ke ' + printerName, 'success');
+  } catch (err) {
+    showToast('Gagal tes printer: ' + err, 'error');
   }
 }
 

@@ -10,7 +10,10 @@ let STORE_INFO = {
   footer1: 'Terima Kasih',
   footer2: 'Barang yang sudah dibeli tidak dapat dikembalikan',
   printCopy: true,
-  lowStockThreshold: 3
+  lowStockThreshold: 3,
+  printerMode: 'dialog',
+  printerName: '',
+  openDrawer: false
 };
 
 async function loadStoreInfo() {
@@ -24,7 +27,10 @@ async function loadStoreInfo() {
         footer1: s.receipt_footer_1 || 'Terima Kasih',
         footer2: s.receipt_footer_2 || '',
         printCopy: s.print_copy !== '0',
-        lowStockThreshold: parseInt(s.low_stock_threshold, 10) || 3
+        lowStockThreshold: parseInt(s.low_stock_threshold, 10) || 3,
+        printerMode: s.printer_mode || 'dialog',
+        printerName: s.printer_name || '',
+        openDrawer: s.open_drawer === '1'
       };
       applyStoreBranding();
     }
