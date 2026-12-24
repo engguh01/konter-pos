@@ -1073,5 +1073,27 @@ const db = {
   async installAppUpdate() {
     if (!isTauriEnv()) throw new Error('Auto-update hanya tersedia di aplikasi desktop Tauri.');
     return tauriInvoke('install_app_update');
+  },
+
+  // ── Native Save File Dialog (PNG / XLSX) ──
+  async saveBinaryFile(defaultName, filterName, extensions, uint8Array) {
+    if (isTauriEnv()) {
+      return tauriInvoke('save_file_dialog', {
+        defaultName,
+        filterName,
+        extensions,
+        data: Array.from(uint8Array)
+      });
+    }
+    const blob = new Blob([uint8Array]);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = defaultName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    return defaultName;
   }
 };

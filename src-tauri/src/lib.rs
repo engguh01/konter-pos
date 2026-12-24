@@ -94,6 +94,35 @@ fn restore_database_dialog(app: AppHandle) -> Result<Option<String>, String> {
     Ok(Some(src_path.to_string_lossy().to_string()))
 }
 
+#[tauri::command]
+fn save_file_dialog(
+    app: AppHandle,
+    default_name: String,
+    filter_name: String,
+    extensions: Vec<String>,
+    data: Vec<u8>,
+) -> Result<Option<String>, String> {
+    let ext_refs: Vec<&str> = extensions.iter().map(|s| s.as_str()).collect();
+    let file_path = app
+        .dialog()
+        .file()
+        .set_title("Simpan File")
+        .set_file_name(&default_name)
+        .add_filter(&filter_name, &ext_refs)
+        .blocking_save_file();
+
+    let Some(dest) = file_path else {
+        return Ok(None);
+    };
+
+    let dest_path = dest
+        .into_path()
+        .map_err(|e| format!("Path tujuan tidak valid: {}", e))?;
+
+    fs::write(&dest_path, &data).map_err(|e| format!("Gagal menyimpan file: {}", e))?;
+    Ok(Some(dest_path.to_string_lossy().to_string()))
+}
+
 #[derive(Serialize)]
 struct UpdateInfo {
     version: String,
@@ -273,6 +302,7 @@ pub fn run() {
             get_db_path,
             backup_database_dialog,
             restore_database_dialog,
+            save_file_dialog,
             check_app_update,
             install_app_update,
             escpos::list_printers,

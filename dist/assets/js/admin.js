@@ -877,7 +877,7 @@ async function exportSalesXLS() {
 
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Penjualan');
-    XLSX.writeFile(wb, `${storeSlug}-penjualan-${periodeText.replace(/[^a-zA-Z0-9]/g, '-')}.xlsx`);
+    await saveWorkbookXLSX(wb, `${storeSlug}-penjualan-${periodeText.replace(/[^a-zA-Z0-9]/g, '-')}.xlsx`);
   } catch (err) {
     showToast('Gagal export: ' + err.message, 'error');
   }
@@ -901,7 +901,7 @@ async function exportStokXLS() {
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Stok');
-    XLSX.writeFile(wb, `${storeSlug}-stok.xlsx`);
+    await saveWorkbookXLSX(wb, `${storeSlug}-stok.xlsx`);
   } catch (err) {
     showToast('Gagal export: ' + err.message, 'error');
   }

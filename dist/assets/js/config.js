@@ -1,6 +1,6 @@
 // KONTER POS — Konfigurasi & Helper
 
-const APP_VERSION = 'v2.0.0';
+const APP_VERSION = 'v2.0.1';
 
 // Info toko dinamis (di-load dari database settings)
 let STORE_INFO = {
@@ -97,4 +97,17 @@ function setupRupiahInputs() {
       if (e.key === 'Enter' || e.key === 'Tab') this.blur();
     });
   });
+}
+
+async function saveWorkbookXLSX(wb, filename) {
+  if (typeof db !== 'undefined' && db.isTauri && db.isTauri()) {
+    const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    const saved = await db.saveBinaryFile(filename, 'Excel Workbook', ['xlsx'], new Uint8Array(out));
+    if (saved && typeof showToast === 'function') {
+      showToast('File Excel tersimpan di: ' + saved, 'success');
+    }
+    return saved;
+  }
+  XLSX.writeFile(wb, filename);
+  return filename;
 }

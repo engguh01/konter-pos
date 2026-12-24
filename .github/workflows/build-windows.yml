@@ -44,7 +44,10 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
-          releaseBody: 'Installer Windows Konter POS (offline SQLite + ESC/POS direct print + auto-updater).'
+          releaseBody: |
+            - Perbaikan Download Struk PNG & Export Excel (.xlsx) menggunakan dialog Save File native Windows
+            - Menampilkan catatan changelog pembaruan langsung di dalam aplikasi
+            - Penambahan file dummy-produk-konter.csv untuk pengujian impor
           releaseDraft: false
           prerelease: false
 

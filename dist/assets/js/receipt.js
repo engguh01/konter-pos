@@ -228,14 +228,11 @@ async function downloadReceipt(transaction, items) {
       scale: 2,
       backgroundColor: '#ffffff'
     });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const saved = await db.saveBinaryFile(filename, 'Gambar PNG', ['png'], bytes);
+    if (saved && db.isTauri && db.isTauri() && typeof showToast === 'function') {
+      showToast('Struk tersimpan di: ' + saved, 'success');
+    }
   } finally {
     document.body.removeChild(wrapper);
   }

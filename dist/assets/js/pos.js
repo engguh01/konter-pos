@@ -755,7 +755,7 @@ async function prepareBackup(shiftId, closingCash, notes, closedBy) {
   }
 }
 
-function downloadBackup() {
+async function downloadBackup() {
   const d = _backupData;
   if (!d) { showToast('Data backup belum siap', 'warning'); return; }
 
@@ -808,7 +808,7 @@ function downloadBackup() {
   XLSX.utils.book_append_sheet(wb, ws1, 'Ringkasan');
   XLSX.utils.book_append_sheet(wb, ws2, 'Transaksi');
   XLSX.utils.book_append_sheet(wb, ws3, 'Stok');
-  XLSX.writeFile(wb, `${storeSlug}-backup-${dateStr}.xlsx`);
+  await saveWorkbookXLSX(wb, `${storeSlug}-backup-${dateStr}.xlsx`);
 }
 
 // Auto-update check from POS header (Tauri desktop)
