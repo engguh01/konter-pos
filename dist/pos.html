@@ -3,28 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>NAGA ACC - POS Kasir</title>
-  <link rel="icon" type="image/svg+xml" href="/icons/logo.svg">
+  <title>KONTER POS - Kasir</title>
+  <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
   <link href="assets/css/bootstrap.min.css" rel="stylesheet">
   <link href="assets/css/bootstrap-icons.css" rel="stylesheet">
   <link href="assets/css/fonts.css" rel="stylesheet">
   <link href="assets/css/style.css" rel="stylesheet">
-  <link rel="manifest" href="/manifest.json">
+  <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#181e4c">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body>
   <div class="pos-page">
   <div class="pos-header">
     <div class="d-flex justify-content-between align-items-center">
       <div>
-        <span class="store-name">NAGA ACC</span>
+        <span class="store-name" data-store-name>KONTER POS</span>
         <span id="versionDisplay" class="ms-1 small opacity-50"></span>
         <small class="ms-2 opacity-75" id="clockDisplay"></small>
-        <button class="btn btn-sm btn-outline-light ms-2" onclick="checkForUpdates()" id="updateBtn" title="Cek update">
-          <i class="bi bi-arrow-clockwise"></i>
-        </button>
       </div>
       <div class="d-flex align-items-center gap-1">
         <span id="shiftStatus" class="d-none d-md-inline me-1"></span>
@@ -39,7 +34,7 @@
           <span class="d-none d-lg-inline"><i class="bi bi-clock-history"></i> Riwayat</span>
         </button>
         <span class="text-white-50 small me-2 d-none d-lg-inline" id="userDisplay"></span>
-        <a href="/index.html" class="btn btn-sm btn-outline-light" onclick="logoutKasir()">
+        <a href="index.html" class="btn btn-sm btn-outline-light" onclick="logoutKasir()">
           <i class="bi bi-box-arrow-right d-lg-none"></i>
           <span class="d-none d-lg-inline">Keluar</span>
         </a>
@@ -47,8 +42,9 @@
     </div>
     <div class="search-box pos-search mt-2">
       <i class="bi bi-search search-icon"></i>
-      <input type="text" id="searchProduct" class="form-control" placeholder="Cari produk..." autocomplete="off">
+      <input type="text" id="searchProduct" class="form-control" placeholder="Cari produk, barcode, atau tipe HP..." autocomplete="off">
     </div>
+    <div id="categoryFilterBar" class="category-filter-bar mt-2"></div>
   </div>
 
   <div class="pos-body">
@@ -68,7 +64,7 @@
     <!-- Cart -->
     <div class="pos-cart" id="posCart">
       <div class="pos-cart-header">
-        <span><i class="bi bi-cart"></i> <span class="d-none d-md-inline">Keranjang</span><span class="d-md-none">Keranjang</span></span>
+        <span><i class="bi bi-cart"></i> Keranjang</span>
         <div>
           <button class="btn btn-sm btn-outline-light d-none d-md-inline-block" onclick="clearCart()">
             <i class="bi bi-trash3"></i> Kosongkan
@@ -152,7 +148,7 @@
         </div>
         <div class="modal-body p-0">
           <div class="p-2 pb-0 sticky-search">
-            <input type="text" id="historySearch" class="form-control form-control-sm" placeholder="Cari ID, total, metode..." oninput="filterHistory()">
+            <input type="text" id="historySearch" class="form-control form-control-sm" placeholder="Cari produk, tipe HP, total, metode..." oninput="filterHistory()">
           </div>
           <div id="historyList" class="list-group list-group-flush"></div>
         </div>
@@ -275,7 +271,7 @@
           <div id="closeSuccessInfo" class="text-muted small"></div>
         </div>
         <div class="modal-footer modal-shift-footer">
-          <button class="btn btn-success" onclick="downloadBackup()" id="backupDownloadBtn"><i class="bi bi-download me-1"></i> Download Backup</button>
+          <button class="btn btn-success" onclick="downloadBackup()" id="backupDownloadBtn"><i class="bi bi-download me-1"></i> Download Backup XLS</button>
           <button class="btn btn-primary" data-bs-dismiss="modal">Oke</button>
         </div>
       </div>
@@ -286,59 +282,15 @@
   <script src="assets/js/modern-screenshot.min.js"></script>
   <script src="assets/js/bootstrap.bundle.min.js"></script>
   <script src="assets/js/xlsx.full.min.js"></script>
-  <script src="assets/js/pwa-install.js"></script>
   <script src="assets/js/auth.js"></script>
   <script src="assets/js/config.js"></script>
   <script src="assets/js/toast.js"></script>
   <script src="assets/js/receipt.js"></script>
   <script src="assets/js/pos.js"></script>
   <script>
-    let swRegistration = null;
-
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').then(reg => {
-        swRegistration = reg;
-        reg.onupdatefound = () => {
-          const w = reg.installing;
-          w.onstatechange = () => {
-            if (w.state === 'installed' && navigator.serviceWorker.controller) {
-              const t = document.createElement('div');
-              t.style.cssText = 'position:fixed;bottom:80px;left:16px;right:16px;z-index:9999;background:#181e4c;color:#fff;padding:14px 18px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 6px 24px rgba(0,0,0,0.4);animation:slideUp 0.3s ease;font-size:0.9rem;';
-              t.innerHTML = '<div><i class="bi bi-arrow-clockwise"></i> Update tersedia</div><button class="btn btn-sm btn-warning text-dark fw-bold" style="padding:6px 14px;">Refresh</button>';
-              t.querySelector('button').onclick = () => location.reload();
-              document.body.appendChild(t);
-            }
-          };
-        };
-      });
-    }
-
-    async function checkForUpdates() {
-      const btn = document.getElementById('updateBtn');
-      btn.disabled = true;
-      btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
-
-      try {
-        if (!swRegistration) {
-          showToast('Service worker belum siap', 'warning');
-          return;
-        }
-
-        await swRegistration.update();
-
-        if (swRegistration.installing) {
-          showToast('Update ditemukan, memasang...', 'info');
-        } else {
-          showToast('Sudah versi terbaru', 'success');
-        }
-      } catch (err) {
-        showToast('Gagal cek update: ' + err.message, 'error');
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i>';
-      }
+    if (!db.isTauri() && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
     }
   </script>
-
 </body>
 </html>

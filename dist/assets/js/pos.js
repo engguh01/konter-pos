@@ -1,5 +1,7 @@
-// NAGA ACC - POS Logic
+// KONTER POS - POS Logic
 let products = [];
+let categories = [];
+let selectedCategoryId = 'all';
 let cart = [];
 let selectedPayment = 'tunai';
 let lastTransaction = null;
@@ -36,16 +38,39 @@ function updateClock() {
 setInterval(updateClock, 30000);
 updateClock();
 
-function parseRupiah(str) {
-  return parseInt(String(str).replace(/[^0-9]/g, '')) || 0;
+// Categories Filter Bar
+async function loadCategoriesPOS() {
+  try {
+    categories = await db.getCategories();
+    renderCategoryChips();
+  } catch (err) {
+    console.error('Load categories error:', err);
+  }
+}
+
+function renderCategoryChips() {
+  const bar = document.getElementById('categoryFilterBar');
+  if (!bar) return;
+  const chips = [
+    `<button type="button" class="cat-chip ${selectedCategoryId === 'all' ? 'active' : ''}" onclick="selectCategory('all')">Semua</button>`
+  ].concat(categories.map(c =>
+    `<button type="button" class="cat-chip ${String(selectedCategoryId) === String(c.id) ? 'active' : ''}" onclick="selectCategory(${c.id})">${escapeHtml(c.name)}</button>`
+  ));
+  bar.innerHTML = chips.join('');
+}
+
+function selectCategory(catId) {
+  selectedCategoryId = catId;
+  renderCategoryChips();
+  loadProducts(document.getElementById('searchProduct').value);
 }
 
 // Load products
 async function loadProducts(search = '') {
   try {
-    const data = await db.getProducts(search);
+    const data = await db.getProducts(search, selectedCategoryId);
     products = data;
-    renderProducts(data);
+    renderProducts(data, search);
   } catch (err) {
     console.error('Load products error:', err);
     document.getElementById('productGrid').innerHTML =
@@ -53,17 +78,34 @@ async function loadProducts(search = '') {
   }
 }
 
-function renderProducts(data) {
+function renderProducts(data, search = '') {
   const grid = document.getElementById('productGrid');
+  const threshold = STORE_INFO.lowStockThreshold || 3;
+  const q = String(search || '').trim().toLowerCase();
+
   if (!data.length) {
     grid.innerHTML = '<div class="text-center text-muted py-5"><i class="bi bi-box-seam" style="font-size:2rem;"></i><p class="mt-2">Tidak ada produk</p></div>';
     return;
   }
+
   grid.innerHTML = data.map(p => {
-    const stockClass = p.stock <= 0 ? 'out-of-stock' : p.stock <= 3 ? 'low-stock' : '';
+    const stockClass = p.stock <= 0 ? 'out-of-stock' : p.stock <= threshold ? 'low-stock' : '';
+    let matchBadge = '';
+    if (q && p.device_logs && p.device_logs.length) {
+      const matchedLog = p.device_logs.find(l => (l.device_name || '').toLowerCase().includes(q));
+      if (matchedLog) {
+        matchBadge = `<div class="device-match-badge"><i class="bi bi-phone"></i> ${escapeHtml(matchedLog.device_name)} (${matchedLog.usage_count}x)</div>`;
+      }
+    }
+    const catLabel = p.category_name && p.category_name !== 'Tanpa Kategori'
+      ? `<div class="product-cat">${escapeHtml(p.category_name)}</div>`
+      : '';
+
     return `
       <div class="product-card ${stockClass}" onclick="addToCart(${p.id})">
-        <div class="product-name">${p.name}</div>
+        ${catLabel}
+        <div class="product-name">${escapeHtml(p.name)}</div>
+        ${matchBadge}
         <div class="product-price">${formatRupiah(p.price)}</div>
         <div class="product-stock">Stok: ${p.stock}</div>
       </div>
@@ -71,14 +113,33 @@ function renderProducts(data) {
   }).join('');
 }
 
-// Search
-document.getElementById('searchProduct').addEventListener('input', function() {
+// Search + USB Barcode Scanner Enter support
+const searchInput = document.getElementById('searchProduct');
+searchInput.addEventListener('input', function () {
   loadProducts(this.value);
+});
+
+searchInput.addEventListener('keydown', async function (e) {
+  if (e.key === 'Enter') {
+    const val = this.value.trim();
+    if (!val) return;
+    const byBarcode = await db.getProductByBarcode(val);
+    if (byBarcode && byBarcode.stock > 0) {
+      e.preventDefault();
+      // Pastikan produk ada di array products atau langsung tambah
+      if (!products.find(p => p.id === byBarcode.id)) {
+        products.push(byBarcode);
+      }
+      addToCart(byBarcode.id);
+      this.value = '';
+      loadProducts('');
+    }
+  }
 });
 
 // Payment method toggle
 document.querySelectorAll('.payment-methods .btn').forEach(btn => {
-  btn.addEventListener('click', function() {
+  btn.addEventListener('click', function () {
     document.querySelectorAll('.payment-methods .btn').forEach(b => b.classList.remove('active'));
     this.classList.add('active');
     selectedPayment = this.dataset.method;
@@ -93,8 +154,6 @@ document.querySelectorAll('.payment-methods .btn').forEach(btn => {
 });
 
 document.getElementById('paidAmount').addEventListener('input', updateSummary);
-
-// Discount
 document.getElementById('discountInput').addEventListener('input', updateSummary);
 document.getElementById('discountType').addEventListener('change', updateSummary);
 
@@ -113,14 +172,24 @@ function addToCart(productId) {
       product_id: product.id,
       product_name: product.name,
       price: product.price,
+      cost_price: product.cost_price !== undefined ? product.cost_price : null,
+      is_device_tracked: !!product.is_device_tracked,
+      max_stock: product.stock,
       quantity: 1,
-      subtotal: product.price
+      subtotal: product.price,
+      note: ''
     });
   }
   renderCart();
   updateSummary();
   if (window.innerWidth < 768) openMobileCart();
   updateFab();
+}
+
+function updateCartItemNote(idx, val) {
+  if (cart[idx]) {
+    cart[idx].note = val;
+  }
 }
 
 function renderCart() {
@@ -130,15 +199,26 @@ function renderCart() {
     return;
   }
   container.innerHTML = cart.map((item, idx) => `
-    <div class="cart-item">
-      <div class="item-name">${item.product_name}</div>
-      <div class="item-qty">
-        <button class="btn btn-outline-secondary qty-btn" onclick="changeQty(${idx}, -1)">-</button>
-        <span class="qty-value">${item.quantity}</span>
-        <button class="btn btn-outline-secondary qty-btn" onclick="changeQty(${idx}, 1)">+</button>
+    <div class="cart-item-block">
+      <div class="cart-item">
+        <div class="item-name">${escapeHtml(item.product_name)}</div>
+        <div class="item-qty">
+          <button class="btn btn-outline-secondary qty-btn" onclick="changeQty(${idx}, -1)">-</button>
+          <span class="qty-value">${item.quantity}</span>
+          <button class="btn btn-outline-secondary qty-btn" onclick="changeQty(${idx}, 1)">+</button>
+        </div>
+        <div class="item-price">${formatRupiah(item.subtotal)}</div>
+        <div class="item-remove" onclick="removeFromCart(${idx})"><i class="bi bi-x-lg"></i></div>
       </div>
-      <div class="item-price">${formatRupiah(item.subtotal)}</div>
-      <div class="item-remove" onclick="removeFromCart(${idx})"><i class="bi bi-x-lg"></i></div>
+      ${item.is_device_tracked ? `
+        <div class="cart-item-note-wrap">
+          <i class="bi bi-phone text-muted"></i>
+          <input type="text" class="form-control form-control-sm cart-note-input"
+            placeholder="Tipe HP dipasang (opsional, cth: Redmi Note 12)"
+            value="${escapeHtml(item.note || '')}"
+            oninput="updateCartItemNote(${idx}, this.value)">
+        </div>
+      ` : ''}
     </div>
   `).join('');
 }
@@ -146,12 +226,12 @@ function renderCart() {
 function changeQty(idx, delta) {
   const item = cart[idx];
   const product = products.find(p => p.id === item.product_id);
-  if (!product) return;
+  const maxStock = product ? product.stock : item.max_stock;
 
   const newQty = item.quantity + delta;
   if (newQty <= 0) {
     cart.splice(idx, 1);
-  } else if (newQty <= product.stock) {
+  } else if (newQty <= maxStock) {
     item.quantity = newQty;
     item.subtotal = newQty * item.price;
   }
@@ -181,18 +261,9 @@ function getSubtotal() {
   return cart.reduce((sum, item) => sum + item.subtotal, 0);
 }
 
-function getDiscount() {
-  const val = parseInt(document.getElementById('discountInput').value) || 0;
-  const type = document.getElementById('discountType').value;
-  if (type === 'percent') {
-    return Math.min(val, 100);
-  }
-  return val;
-}
-
 function getDiscountAmount() {
   const subtotal = getSubtotal();
-  const val = parseInt(document.getElementById('discountInput').value) || 0;
+  const val = parseInt(document.getElementById('discountInput').value, 10) || 0;
   const type = document.getElementById('discountType').value;
   if (type === 'percent') {
     return Math.round(subtotal * Math.min(val, 100) / 100);
@@ -246,7 +317,7 @@ async function processPayment() {
 
   const total = getTotal();
   const discount = getDiscountAmount();
-  let paid = selectedPayment === 'qris' ? total : getPaidAmount();
+  const paid = selectedPayment === 'qris' ? total : getPaidAmount();
   const change = Math.max(0, paid - total);
 
   if (selectedPayment === 'tunai' && paid < total) {
@@ -258,19 +329,23 @@ async function processPayment() {
   bayarBtn.disabled = true;
   bayarBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Memproses...';
 
+  const txItems = cart.map(item => ({
+    product_id: item.product_id,
+    product_name: item.product_name,
+    price: item.price,
+    cost_price: item.cost_price,
+    quantity: item.quantity,
+    subtotal: item.subtotal,
+    note: (item.note || '').trim()
+  }));
+
   const txData = {
     totalAmount: total,
     discount,
     paymentMethod: selectedPayment,
     paidAmount: paid,
     changeAmount: change,
-    items: cart.map(item => ({
-      product_id: item.product_id,
-      product_name: item.product_name,
-      price: item.price,
-      quantity: item.quantity,
-      subtotal: item.subtotal
-    })),
+    items: txItems,
     shiftId: currentShift.id,
     cashierUsername: getCurrentUser() || 'kasir'
   };
@@ -278,7 +353,7 @@ async function processPayment() {
   try {
     const transaction = await db.createTransaction(txData);
 
-    lastTransaction = { transaction, items: [...cart] };
+    lastTransaction = { transaction, items: txItems };
     cart = [];
     renderCart();
     updateSummary();
@@ -289,12 +364,11 @@ async function processPayment() {
     document.getElementById('successInfo').textContent =
       `Total: ${formatRupiah(total)} | Bayar: ${formatRupiah(paid)} | Kembali: ${formatRupiah(change)}`;
 
-    const modal = new bootstrap.Modal(document.getElementById('successModal'));
-    modal.show();
-    loadProducts();
+    new bootstrap.Modal(document.getElementById('successModal')).show();
+    loadProducts(document.getElementById('searchProduct').value);
   } catch (err) {
     console.error('Payment error:', err);
-    showToast('Gagal memproses pembayaran', 'error');
+    showToast('Gagal memproses pembayaran: ' + err.message, 'error');
   } finally {
     bayarBtn.disabled = false;
     bayarBtn.innerHTML = '<i class="bi bi-check-lg"></i> BAYAR';
@@ -340,15 +414,15 @@ function renderHistory(data) {
   } else {
     list.innerHTML = data.map(t => {
       const items = t.transaction_items || [];
-      const names = items.map(i => i.product_name).filter(Boolean);
+      const names = items.map(i => i.note ? `${i.product_name} (${i.note})` : i.product_name).filter(Boolean);
       const productLabel = names.length > 3
         ? names.slice(0, 3).join(', ') + ` +${names.length - 3} lainnya`
         : names.join(', ') || '(tanpa item)';
       return `
       <div class="list-group-item d-flex justify-content-between align-items-center py-3">
         <div>
-          <div class="fw-bold text-primary">${productLabel}</div>
-          <small class="text-muted">${new Date(t.created_at).toLocaleString('id-ID', {day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'})}</small>
+          <div class="fw-bold text-primary">${escapeHtml(productLabel)}</div>
+          <small class="text-muted">${new Date(t.created_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</small>
           <div class="mt-1"><span class="badge bg-${t.payment_method === 'tunai' ? 'info' : 'dark'}">${t.payment_method.toUpperCase()}</span></div>
         </div>
         <div class="text-end">
@@ -370,9 +444,9 @@ function filterHistory() {
   }
   const filtered = posHistoryData.filter(t => {
     const items = t.transaction_items || [];
-    const names = items.map(i => i.product_name).filter(Boolean);
+    const names = items.map(i => `${i.product_name} ${i.note || ''}`).join(' ');
     const fields = [
-      names.join(' '),
+      names,
       formatRupiah(t.total_amount),
       t.payment_method || '',
       new Date(t.created_at).toLocaleString('id-ID')
@@ -388,10 +462,10 @@ async function posViewTransaction(id) {
     const items = await db.getTransactionItems(id);
 
     const subtotal = items.reduce((s, i) => s + i.subtotal, 0);
-    let html = `
+    const html = `
       <p><strong>ID:</strong> #${String(trans.id).padStart(6, '0')}</p>
       <p><strong>Tanggal:</strong> ${new Date(trans.created_at).toLocaleString('id-ID')}</p>
-      <p><strong>Kasir:</strong> ${trans.cashier_username || '-'}</p>
+      <p><strong>Kasir:</strong> ${escapeHtml(trans.cashier_username || '-')}</p>
       <p><strong>Status:</strong> <span class="badge bg-${trans.status === 'completed' ? 'success' : 'secondary'}">${trans.status === 'completed' ? 'Selesai' : 'Refund'}</span></p>
       <hr>
       <table class="table table-sm">
@@ -399,7 +473,10 @@ async function posViewTransaction(id) {
         <tbody>
           ${items.map(item => `
             <tr>
-              <td>${item.product_name}</td>
+              <td>
+                ${escapeHtml(item.product_name)}
+                ${item.note ? `<div class="small text-primary"><i class="bi bi-phone"></i> ${escapeHtml(item.note)}</div>` : ''}
+              </td>
               <td>${item.quantity}</td>
               <td>${formatRupiah(item.price)}</td>
               <td>${formatRupiah(item.subtotal)}</td>
@@ -536,12 +613,6 @@ async function openShift() {
   }
 }
 
-function formatRupiahShort(val) {
-  if (val >= 1000000) return 'Rp' + (val / 1000000).toFixed(1) + 'jt';
-  if (val >= 1000) return 'Rp' + (val / 1000).toFixed(0) + 'rb';
-  return 'Rp' + val;
-}
-
 async function showCloseShiftModal() {
   if (!currentShift) return;
 
@@ -558,7 +629,7 @@ async function showCloseShiftModal() {
         <div class="card-body p-3">
           <div class="row g-2 small">
             <div class="col-6"><span class="text-muted">Waktu Buka</span></div>
-            <div class="col-6 text-end">${new Date(currentShift.opened_at).toLocaleString('id-ID', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' })}</div>
+            <div class="col-6 text-end">${new Date(currentShift.opened_at).toLocaleString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
             <div class="col-12"><hr class="my-1"></div>
             <div class="col-6"><span class="text-muted">Total Transaksi</span></div>
             <div class="col-6 text-end fw-bold">${sales.count}</div>
@@ -590,13 +661,13 @@ async function showCloseShiftModal() {
     showToast('Gagal memuat ringkasan shift: ' + err.message, 'error');
   } finally {
     btn.disabled = false;
-    btn.innerHTML = '<i class="bi bi-lock"></i> <span class="d-none d-md-inline">Tutup Toko</span>';
+    btn.innerHTML = '<i class="bi bi-lock"></i> <span class="d-none d-lg-inline">Tutup Toko</span>';
   }
 }
 
 function updateDifference() {
   const closingCash = rupiahValue('closingCash');
-  const expectedCash = parseInt(document.getElementById('shiftSummary').dataset.expectedCash) || 0;
+  const expectedCash = parseInt(document.getElementById('shiftSummary').dataset.expectedCash, 10) || 0;
   const diff = closingCash - expectedCash;
   const el = document.getElementById('differenceDisplay');
   el.classList.remove('d-none', 'alert-success', 'alert-danger', 'alert-warning');
@@ -606,7 +677,7 @@ function updateDifference() {
     return;
   }
 
-  let label = 'Selisih: ';
+  const label = 'Selisih: ';
   if (diff === 0) {
     el.classList.add('alert-success');
     el.textContent = label + 'Rp0 (PAS)';
@@ -625,7 +696,7 @@ async function closeShift() {
     showToast('Masukkan jumlah uang akhir di laci', 'warning');
     return;
   }
-  const closingCash = parseInt(rawVal) || 0;
+  const closingCash = parseInt(rawVal, 10) || 0;
   const notes = document.getElementById('closeNotes').value.trim();
 
   const btn = document.querySelector('#closeShiftModal .btn-warning');
@@ -638,7 +709,7 @@ async function closeShift() {
     await db.closeShift(shiftId, closingCash, closedBy, notes);
     bootstrap.Modal.getInstance(document.getElementById('closeShiftModal')).hide();
 
-    const total = parseInt(document.getElementById('shiftSummary').dataset.salesTotal) || 0;
+    const total = parseInt(document.getElementById('shiftSummary').dataset.salesTotal, 10) || 0;
     document.getElementById('closeSuccessInfo').innerHTML = `
       <p class="mb-1">Shift telah ditutup</p>
       <p class="mb-0 fw-bold fs-5" style="color:var(--primary);">${formatRupiah(total)}</p>
@@ -649,9 +720,7 @@ async function closeShift() {
     showShiftClosedUI();
 
     new bootstrap.Modal(document.getElementById('closeSuccessModal')).show();
-
     prepareBackup(shiftId, closingCash, notes, closedBy);
-
   } catch (err) {
     showToast('Gagal tutup toko: ' + err.message, 'error');
   } finally {
@@ -660,34 +729,25 @@ async function closeShift() {
   }
 }
 
-var _backupData = null;
+let _backupData = null;
 
 async function prepareBackup(shiftId, closingCash, notes, closedBy) {
   try {
-    async function fetchShiftData() {
-      var allShifts = await db.getShifts(50);
-      for (var i = 0; i < allShifts.length; i++) {
-        if (allShifts[i].id === shiftId) return allShifts[i];
-      }
-      return null;
-    }
-
-    const [transactions, products] = await Promise.all([
+    const [transactions, allProducts, allShifts] = await Promise.all([
       db.getShiftTransactions(shiftId, 5000),
-      db.getProducts()
+      db.getProducts(),
+      db.getShifts(50)
     ]);
-
-    var shiftData = await fetchShiftData();
-    if (!shiftData) shiftData = { opening_cash: 0 };
+    const shiftData = allShifts.find(s => s.id === shiftId) || { opening_cash: 0 };
 
     _backupData = {
-      shiftId: shiftId,
-      closingCash: closingCash,
-      notes: notes,
-      closedBy: closedBy,
-      shiftData: shiftData,
-      transactions: transactions,
-      products: products
+      shiftId,
+      closingCash,
+      notes,
+      closedBy,
+      shiftData,
+      transactions,
+      products: allProducts
     };
   } catch (e) {
     console.error('Backup data prepare error:', e);
@@ -696,23 +756,23 @@ async function prepareBackup(shiftId, closingCash, notes, closedBy) {
 }
 
 function downloadBackup() {
-  var d = _backupData;
+  const d = _backupData;
   if (!d) { showToast('Data backup belum siap', 'warning'); return; }
 
-  var completed = d.transactions.filter(function (t) { return t.status === 'completed'; });
-  var tunaiTotal = 0, qrisTotal = 0;
-  completed.forEach(function (t) {
+  const completed = d.transactions.filter(t => t.status === 'completed');
+  let tunaiTotal = 0, qrisTotal = 0;
+  completed.forEach(t => {
     if (t.payment_method === 'tunai') tunaiTotal += t.total_amount;
     else qrisTotal += t.total_amount;
   });
 
-  var now = new Date().toLocaleString('id-ID');
-  var dateStr = new Date().toISOString().slice(0, 10);
+  const now = new Date().toLocaleString('id-ID');
+  const dateStr = new Date().toISOString().slice(0, 10);
+  const storeSlug = STORE_INFO.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'konter-pos';
 
-  // Sheet 1 — Ringkasan Shift
-  var ws1 = XLSX.utils.aoa_to_sheet([]);
+  const ws1 = XLSX.utils.aoa_to_sheet([]);
   XLSX.utils.sheet_add_aoa(ws1, [
-    ['BACKUP SHIFT — NAGA ACC POS'],
+    [`BACKUP SHIFT — ${STORE_INFO.name}`],
     ['Tanggal Tutup', now],
     ['Kasir', d.closedBy],
     [],
@@ -724,33 +784,31 @@ function downloadBackup() {
     [],
     ['PENJUALAN'],
     ['Total Transaksi', completed.length],
-    ['Total Omset', completed.reduce(function (s, t) { return s + t.total_amount; }, 0)],
+    ['Total Omset', completed.reduce((s, t) => s + t.total_amount, 0)],
     ['Tunai', tunaiTotal],
     ['QRIS', qrisTotal],
-    ['Diskon Total', completed.reduce(function (s, t) { return s + t.discount; }, 0)],
+    ['Diskon Total', completed.reduce((s, t) => s + t.discount, 0)],
   ], { origin: 'A1' });
   ws1['!cols'] = [{ wch: 18 }, { wch: 20 }];
 
-  // Sheet 2 — Transaksi
-  var ws2 = XLSX.utils.aoa_to_sheet([['ID', 'Total', 'Diskon', 'Bayar', 'Kembali', 'Metode', 'Kasir', 'Status', 'Tanggal']]);
-  var txRows = d.transactions.map(function (t) {
-    return ['#' + String(t.id).padStart(6, '0'), t.total_amount, t.discount, t.paid_amount, t.change_amount,
-      t.payment_method.toUpperCase(), t.cashier_username || '-', t.status, t.created_at];
-  });
+  const ws2 = XLSX.utils.aoa_to_sheet([['ID', 'Total', 'Diskon', 'Bayar', 'Kembali', 'Metode', 'Kasir', 'Status', 'Tanggal']]);
+  const txRows = d.transactions.map(t => [
+    '#' + String(t.id).padStart(6, '0'), t.total_amount, t.discount, t.paid_amount, t.change_amount,
+    t.payment_method.toUpperCase(), t.cashier_username || '-', t.status, t.created_at
+  ]);
   XLSX.utils.sheet_add_aoa(ws2, txRows, { origin: 'A2' });
   ws2['!cols'] = [{ wch: 10 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 8 }, { wch: 12 }, { wch: 10 }, { wch: 22 }];
 
-  // Sheet 3 — Stok
-  var ws3 = XLSX.utils.aoa_to_sheet([['Nama Produk', 'Harga', 'Stok']]);
-  var stkRows = d.products.map(function (p) { return [p.name, p.price, p.stock]; });
+  const ws3 = XLSX.utils.aoa_to_sheet([['Nama Produk', 'Kategori', 'Harga', 'Stok']]);
+  const stkRows = d.products.map(p => [p.name, p.category_name || '', p.price, p.stock]);
   XLSX.utils.sheet_add_aoa(ws3, stkRows, { origin: 'A2' });
-  ws3['!cols'] = [{ wch: 30 }, { wch: 12 }, { wch: 8 }];
+  ws3['!cols'] = [{ wch: 30 }, { wch: 16 }, { wch: 12 }, { wch: 8 }];
 
-  var wb = XLSX.utils.book_new();
+  const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws1, 'Ringkasan');
   XLSX.utils.book_append_sheet(wb, ws2, 'Transaksi');
   XLSX.utils.book_append_sheet(wb, ws3, 'Stok');
-  XLSX.writeFile(wb, 'naga-acc-backup-' + dateStr + '.xlsx');
+  XLSX.writeFile(wb, `${storeSlug}-backup-${dateStr}.xlsx`);
 }
 
 // Init
@@ -761,6 +819,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('versionDisplay').textContent = APP_VERSION;
   try {
     await db.init();
+    await loadStoreInfo();
+    await loadCategoriesPOS();
     await initShift();
   } catch (err) {
     console.error('Init error:', err);

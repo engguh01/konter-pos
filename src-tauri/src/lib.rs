@@ -1,0 +1,228 @@
+use std::fs;
+use std::path::PathBuf;
+use tauri::{AppHandle, Manager};
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_sql::{Migration, MigrationKind};
+
+const DB_FILENAME: &str = "konter_pos.db";
+
+fn resolve_db_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|e| format!("Gagal menemukan folder data aplikasi: {}", e))?;
+    Ok(dir.join(DB_FILENAME))
+}
+
+#[tauri::command]
+fn get_db_path(app: AppHandle) -> Result<String, String> {
+    let path = resolve_db_path(&app)?;
+    Ok(path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn backup_database_dialog(app: AppHandle) -> Result<Option<String>, String> {
+    let db_path = resolve_db_path(&app)?;
+    if !db_path.exists() {
+        return Err(format!(
+            "File database belum ditemukan di {}",
+            db_path.display()
+        ));
+    }
+
+    let file_path = app
+        .dialog()
+        .file()
+        .set_title("Simpan Backup Database Konter POS")
+        .set_file_name("konter-pos-backup.db")
+        .add_filter("SQLite Database", &["db"])
+        .blocking_save_file();
+
+    let Some(dest) = file_path else {
+        return Ok(None);
+    };
+
+    let dest_path = dest
+        .into_path()
+        .map_err(|e| format!("Path tujuan tidak valid: {}", e))?;
+
+    fs::copy(&db_path, &dest_path)
+        .map_err(|e| format!("Gagal menyalin file database: {}", e))?;
+
+    Ok(Some(dest_path.to_string_lossy().to_string()))
+}
+
+#[tauri::command]
+fn restore_database_dialog(app: AppHandle) -> Result<Option<String>, String> {
+    let db_path = resolve_db_path(&app)?;
+
+    let file_path = app
+        .dialog()
+        .file()
+        .set_title("Pilih File Backup Database (.db)")
+        .add_filter("SQLite Database", &["db"])
+        .blocking_pick_file();
+
+    let Some(src) = file_path else {
+        return Ok(None);
+    };
+
+    let src_path = src
+        .into_path()
+        .map_err(|e| format!("Path file sumber tidak valid: {}", e))?;
+
+    let bytes = fs::read(&src_path).map_err(|e| format!("Gagal membaca file backup: {}", e))?;
+    if bytes.len() < 16 || &bytes[0..16] != b"SQLite format 3\0" {
+        return Err("File yang dipilih bukan database SQLite yang valid.".to_string());
+    }
+
+    if let Some(parent) = db_path.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("Gagal membuat folder data: {}", e))?;
+    }
+
+    if db_path.exists() {
+        let bak_path = db_path.with_extension("db.bak");
+        let _ = fs::copy(&db_path, &bak_path);
+    }
+
+    fs::write(&db_path, &bytes).map_err(|e| format!("Gagal memulihkan database: {}", e))?;
+
+    Ok(Some(src_path.to_string_lossy().to_string()))
+}
+
+fn db_migrations() -> Vec<Migration> {
+    vec![Migration {
+        version: 1,
+        description: "create_initial_konter_pos_schema",
+        sql: r#"
+            CREATE TABLE IF NOT EXISTS categories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                is_device_tracked INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now'))
+            );
+
+            CREATE TABLE IF NOT EXISTS products (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                price INTEGER NOT NULL DEFAULT 0,
+                cost_price INTEGER,
+                stock INTEGER NOT NULL DEFAULT 0,
+                category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+                barcode TEXT UNIQUE,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+            );
+            CREATE INDEX IF NOT EXISTS idx_products_name ON products(name);
+            CREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);
+            CREATE INDEX IF NOT EXISTS idx_products_barcode ON products(barcode);
+
+            CREATE TABLE IF NOT EXISTS product_device_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+                device_name TEXT NOT NULL,
+                device_key TEXT NOT NULL,
+                usage_count INTEGER NOT NULL DEFAULT 1,
+                last_used_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(product_id, device_key)
+            );
+            CREATE INDEX IF NOT EXISTS idx_device_logs_product ON product_device_logs(product_id);
+            CREATE INDEX IF NOT EXISTS idx_device_logs_key ON product_device_logs(device_key);
+
+            CREATE TABLE IF NOT EXISTS shifts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                opening_cash INTEGER NOT NULL DEFAULT 0,
+                opened_by TEXT NOT NULL,
+                opened_at TEXT NOT NULL,
+                closed_at TEXT,
+                closed_by TEXT,
+                closing_cash INTEGER,
+                expected_cash INTEGER,
+                difference INTEGER,
+                notes TEXT DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'open'
+            );
+            CREATE INDEX IF NOT EXISTS idx_shifts_status ON shifts(status);
+            CREATE INDEX IF NOT EXISTS idx_shifts_opened_at ON shifts(opened_at);
+
+            CREATE TABLE IF NOT EXISTS transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                total_amount INTEGER NOT NULL DEFAULT 0,
+                discount INTEGER NOT NULL DEFAULT 0,
+                payment_method TEXT NOT NULL DEFAULT 'tunai',
+                paid_amount INTEGER NOT NULL DEFAULT 0,
+                change_amount INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'completed',
+                shift_id INTEGER REFERENCES shifts(id) ON DELETE SET NULL,
+                cashier_username TEXT,
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_transactions_created_at ON transactions(created_at);
+            CREATE INDEX IF NOT EXISTS idx_transactions_shift_id ON transactions(shift_id);
+            CREATE INDEX IF NOT EXISTS idx_transactions_status ON transactions(status);
+
+            CREATE TABLE IF NOT EXISTS transaction_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                transaction_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+                product_id INTEGER,
+                product_name TEXT NOT NULL,
+                price INTEGER NOT NULL DEFAULT 0,
+                cost_price INTEGER,
+                quantity INTEGER NOT NULL DEFAULT 1,
+                subtotal INTEGER NOT NULL DEFAULT 0,
+                note TEXT DEFAULT ''
+            );
+            CREATE INDEX IF NOT EXISTS idx_tx_items_tx_id ON transaction_items(transaction_id);
+
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                role TEXT NOT NULL DEFAULT 'kasir',
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+            );
+
+            CREATE TABLE IF NOT EXISTS settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL DEFAULT ''
+            );
+
+            INSERT OR IGNORE INTO categories (name, is_device_tracked) VALUES
+                ('Voucher', 0),
+                ('Tempered Glass', 1),
+                ('Hydrogel', 1),
+                ('Aksesoris', 0),
+                ('Lainnya', 0);
+
+            INSERT OR IGNORE INTO settings (key, value) VALUES
+                ('store_name', 'KONTER POS'),
+                ('store_address', 'Alamat Konter Anda'),
+                ('store_phone', ''),
+                ('receipt_footer_1', 'Terima Kasih'),
+                ('receipt_footer_2', 'Barang yang sudah dibeli tidak dapat dikembalikan'),
+                ('print_copy', '1'),
+                ('low_stock_threshold', '3');
+        "#,
+        kind: MigrationKind::Up,
+    }]
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(
+            tauri_plugin_sql::Builder::default()
+                .add_migrations("sqlite:konter_pos.db", db_migrations())
+                .build(),
+        )
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .invoke_handler(tauri::generate_handler![
+            get_db_path,
+            backup_database_dialog,
+            restore_database_dialog
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}

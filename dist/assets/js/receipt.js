@@ -1,4 +1,4 @@
-// NAGA ACC - Thermal Receipt Printer
+// KONTER POS - Thermal Receipt Printer
 
 function generateReceiptHTML(transaction, items, isCopy) {
   const date = new Date(transaction.created_at).toLocaleString('id-ID', {
@@ -12,27 +12,34 @@ function generateReceiptHTML(transaction, items, isCopy) {
   });
 
   const itemsHtml = items.map(item => {
-    const name = item.product_name.length > 25
-      ? item.product_name.substring(0, 25) + '...'
-      : item.product_name;
+    const rawName = item.product_name || '';
+    const name = rawName.length > 25 ? rawName.substring(0, 25) + '...' : rawName;
+    const noteLine = item.note
+      ? `<div style="font-size:11px;color:#444;padding-left:4px;">HP: ${escapeHtml(item.note)}</div>`
+      : '';
     return `
       <div class="receipt-item">
-        <span>${name} x${item.quantity}</span>
+        <span>${escapeHtml(name)} x${item.quantity}</span>
         <span>${formatRupiah(item.subtotal)}</span>
       </div>
+      ${noteLine}
       <div style="text-align:right;font-size:12px;color:#666;">@ ${formatRupiah(item.price)}</div>
     `;
   }).join('');
 
   const paymentText = transaction.payment_method === 'tunai' ? 'TUNAI' : 'QRIS';
   const copyLabel = isCopy ? '<p style="font-size:11px;font-weight:700;letter-spacing:3px;">*** COPY ***</p>' : '';
+  const phoneLine = STORE_INFO.phone ? `<p>${escapeHtml(STORE_INFO.phone)}</p>` : '';
+  const footer1 = STORE_INFO.footer1 ? `<p style="font-weight:600;font-size:14px;">${escapeHtml(STORE_INFO.footer1)}</p>` : '';
+  const footer2 = STORE_INFO.footer2 ? `<p style="font-size:12px;">${escapeHtml(STORE_INFO.footer2)}</p>` : '';
 
   return `
     <div id="receiptArea" class="receipt-content">
       <div class="receipt-header">
         ${copyLabel}
-        <h3>${STORE_INFO.name}</h3>
-        <p>${STORE_INFO.address}</p>
+        <h3>${escapeHtml(STORE_INFO.name)}</h3>
+        ${STORE_INFO.address ? `<p>${escapeHtml(STORE_INFO.address)}</p>` : ''}
+        ${phoneLine}
         <div class="receipt-divider"></div>
         <p style="font-size:12px;">${date}</p>
         <p style="font-size:12px;">#${String(transaction.id).padStart(6, '0')}</p>
@@ -72,9 +79,8 @@ function generateReceiptHTML(transaction, items, isCopy) {
       <div class="receipt-divider"></div>
 
       <div class="receipt-footer">
-        <p style="font-weight:600;font-size:14px;">Terima Kasih</p>
-        <p style="font-size:12px;">Barang yang sudah dibeli tidak dapat dikembalikan</p>
-        <p style="font-size:12px;">kecuali ada kerusakan dari pabrik</p>
+        ${footer1}
+        ${footer2}
       </div>
     </div>
   `;
@@ -95,7 +101,7 @@ function printReceipt(transaction, items) {
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Struk NAGA ACC</title>
+        <title>Struk ${escapeHtml(STORE_INFO.name)}</title>
         <style>
           * { margin: 0; padding: 0; box-sizing: border-box; }
           body { font-family: 'Courier New', monospace; font-size: 14px; width: 48mm; }
@@ -131,22 +137,29 @@ function printReceipt(transaction, items) {
   win.focus();
   win.print();
 
-  setTimeout(() => {
-    buildDoc(win.document, true);
-    setPageHeight(win.document);
-    win.focus();
-    win.print();
+  if (STORE_INFO.printCopy) {
+    setTimeout(() => {
+      buildDoc(win.document, true);
+      setPageHeight(win.document);
+      win.focus();
+      win.print();
 
+      setTimeout(() => {
+        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      }, 2000);
+    }, 1000);
+  } else {
     setTimeout(() => {
       if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
     }, 2000);
-  }, 1000);
+  }
 }
 
 async function downloadReceipt(transaction, items) {
   const date = new Date(transaction.created_at).toLocaleDateString('id-ID').replace(/\//g, '-');
   const id = String(transaction.id).padStart(6, '0');
-  const filename = 'struk-naga-' + id + '-' + date + '.png';
+  const storeSlug = STORE_INFO.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'konter-pos';
+  const filename = 'struk-' + storeSlug + '-' + id + '-' + date + '.png';
 
   const wrapper = document.createElement('div');
   wrapper.style.cssText = 'position:fixed;left:-9999px;top:0;';
@@ -200,6 +213,6 @@ async function printReceiptFromDetail(id) {
     printReceipt(trans, items);
   } catch (err) {
     console.error('Print receipt error:', err);
-    if (typeof showToast === 'function') showToast('Gagal cetak struk', 'error');
+    if (typeof showToast === 'function') showToast('Gagal mencetak struk', 'error');
   }
 }

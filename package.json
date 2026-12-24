@@ -1,0 +1,14 @@
+{
+  "name": "konter-pos",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Aplikasi POS & Manajemen Stok Offline untuk Konter HP (Voucher, Tempered Glass, Hydrogel)",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.2.0"
+  }
+}

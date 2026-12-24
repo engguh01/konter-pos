@@ -3,24 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NAGA ACC - Admin Panel</title>
-  <link rel="icon" type="image/svg+xml" href="/icons/logo.svg">
-  <link rel="manifest" href="/manifest.json">
+  <title>KONTER POS - Admin Panel</title>
+  <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
+  <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#181e4c">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link href="assets/css/bootstrap.min.css" rel="stylesheet">
   <link href="assets/css/bootstrap-icons.css" rel="stylesheet">
   <link href="assets/css/fonts.css" rel="stylesheet">
   <link href="assets/css/style.css" rel="stylesheet">
-  <link rel="manifest" href="/manifest.json">
-  <meta name="theme-color" content="#181e4c">
 </head>
 <body>
   <div class="admin-wrapper">
     <!-- Sidebar Desktop -->
     <div class="admin-sidebar d-none d-md-flex">
-      <div class="sidebar-brand">NAGA ACC</div>
+      <div class="sidebar-brand" data-store-name>KONTER POS</div>
       <nav class="nav flex-column mt-2">
         <a class="nav-link active" data-page="dashboard" href="#">
           <i class="bi bi-speedometer2"></i> Dashboard
@@ -40,8 +36,11 @@
         <a class="nav-link" data-page="users" href="#">
           <i class="bi bi-people-fill"></i> Pengguna
         </a>
+        <a class="nav-link" data-page="settings" href="#">
+          <i class="bi bi-gear-fill"></i> Pengaturan
+        </a>
         <hr class="mx-3 my-2" style="border-color:rgba(255,255,255,0.15);">
-        <a class="nav-link" href="/pos.html">
+        <a class="nav-link" href="pos.html">
           <i class="bi bi-cart3"></i> POS Kasir
         </a>
         <a class="nav-link" href="#" onclick="logoutAdmin()">
@@ -55,7 +54,7 @@
       <button class="hamburger-btn" onclick="toggleMobileSidebar()">
         <i class="bi bi-list" style="font-size:1.5rem;"></i>
       </button>
-      <span class="fw-bold text-secondary" style="font-size:1.1rem;">NAGA ACC</span>
+      <span class="fw-bold text-secondary" style="font-size:1.1rem;" data-store-name>KONTER POS</span>
       <button class="btn btn-sm text-white-50" onclick="logoutAdmin()">
         <i class="bi bi-box-arrow-right" style="font-size:1.1rem;"></i>
       </button>
@@ -64,7 +63,7 @@
     <!-- Mobile Sidebar (Offcanvas) -->
     <div class="offcanvas offcanvas-start d-md-none" tabindex="-1" id="mobileSidebar">
       <div class="offcanvas-header">
-        <span class="sidebar-brand" style="display:block;padding:0;border:none;">NAGA ACC</span>
+        <span class="sidebar-brand" style="display:block;padding:0;border:none;" data-store-name>KONTER POS</span>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
       </div>
       <div class="offcanvas-body p-0">
@@ -87,8 +86,11 @@
           <a class="nav-link" data-page="users" href="#" onclick="closeMobileSidebar()">
             <i class="bi bi-people-fill"></i> Pengguna
           </a>
+          <a class="nav-link" data-page="settings" href="#" onclick="closeMobileSidebar()">
+            <i class="bi bi-gear-fill"></i> Pengaturan
+          </a>
           <hr class="mx-3 my-2" style="border-color:rgba(255,255,255,0.15);">
-          <a class="nav-link" href="/pos.html">
+          <a class="nav-link" href="pos.html">
             <i class="bi bi-cart3"></i> POS Kasir
           </a>
           <a class="nav-link" href="#" onclick="logoutAdmin(); closeMobileSidebar();">
@@ -108,6 +110,7 @@
             <div class="stat-card" style="background:linear-gradient(135deg,#181e4c,#2a3270);">
               <div class="stat-label">Penjualan Hari Ini</div>
               <div class="stat-value" id="statTodaySales">Rp0</div>
+              <div class="small opacity-75 mt-1" id="statTodayProfit"></div>
             </div>
           </div>
           <div class="col-6 col-md-3">
@@ -167,7 +170,10 @@
       <div id="page-products" class="admin-page" style="display:none;">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
           <h4 class="page-title mb-0"><i class="bi bi-box-seam"></i> Produk</h4>
-          <div class="d-flex gap-2">
+          <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-outline-secondary" onclick="showCategoriesModal()">
+              <i class="bi bi-tags"></i> Kategori
+            </button>
             <button class="btn btn-outline-primary" onclick="exportStokXLS()">
               <i class="bi bi-file-earmark-excel"></i> Ekspor Stok
             </button>
@@ -178,14 +184,26 @@
         </div>
         <div class="card">
           <div class="card-body p-0">
-            <div class="d-flex align-items-center p-2 ps-3">
-              <input type="text" id="prodSearch" class="form-control form-control-sm" style="max-width:220px;" placeholder="Cari..." oninput="renderProductsTable()">
+            <div class="d-flex align-items-center flex-wrap gap-2 p-2 ps-3">
+              <input type="text" id="prodSearch" class="form-control form-control-sm" style="max-width:240px;" placeholder="Cari nama, barcode, tipe HP..." oninput="renderProductsTable()">
+              <select id="prodCategoryFilter" class="form-select form-select-sm" style="max-width:190px;" onchange="prodPage=1; renderProductsTable()">
+                <option value="all">Semua Kategori</option>
+              </select>
               <span class="ms-auto small text-muted" id="prodPaginationInfo"></span>
             </div>
             <div class="table-responsive">
               <table class="table table-naga mb-0 sortable" id="productsTable">
                 <thead>
-                  <tr><th data-sort="id">ID</th><th data-sort="name">Nama Produk</th><th data-sort="price">Harga</th><th data-sort="stock">Stok</th><th data-sort="updated_at">Update</th><th>Aksi</th></tr>
+                  <tr>
+                    <th data-sort="id">ID</th>
+                    <th data-sort="name">Nama Produk</th>
+                    <th data-sort="category_name">Kategori</th>
+                    <th data-sort="price">Harga Jual</th>
+                    <th data-sort="cost_price">Modal</th>
+                    <th data-sort="stock">Stok</th>
+                    <th data-sort="updated_at">Update</th>
+                    <th>Aksi</th>
+                  </tr>
                 </thead>
                 <tbody id="productsBody"></tbody>
               </table>
@@ -273,7 +291,8 @@
         <h4 class="page-title"><i class="bi bi-upload"></i> Impor Produk dari CSV</h4>
         <div class="card">
           <div class="card-body">
-            <p class="text-muted">Format CSV: <code>Nama Barang,Harga,Stok</code></p>
+            <p class="text-muted mb-1">Format wajib: <code>Nama Barang,Harga,Stok</code></p>
+            <p class="text-muted small">Kolom tambahan (opsional): <code>Nama Barang,Harga,Stok,Kategori,Harga Modal,Barcode</code></p>
             <div class="mb-3">
               <input type="file" id="csvFileInput" class="form-control" accept=".csv">
             </div>
@@ -343,6 +362,78 @@
           </div>
         </div>
       </div>
+
+      <!-- Settings Page -->
+      <div id="page-settings" class="admin-page" style="display:none;">
+        <h4 class="page-title"><i class="bi bi-gear-fill"></i> Pengaturan Konter & Database</h4>
+        <div class="row g-3">
+          <div class="col-lg-7">
+            <div class="card card-naga">
+              <div class="card-header">Identitas Konter & Struk</div>
+              <div class="card-body">
+                <div class="mb-3">
+                  <label class="form-label">Nama Konter</label>
+                  <input type="text" id="setStoreName" class="form-control" placeholder="Misal: BERKAH CELL">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Alamat Konter</label>
+                  <input type="text" id="setStoreAddress" class="form-control" placeholder="Jl. Merdeka No. 10">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">No. HP / WhatsApp (opsional)</label>
+                  <input type="text" id="setStorePhone" class="form-control" placeholder="0812-xxxx-xxxx">
+                </div>
+                <div class="row g-2 mb-3">
+                  <div class="col-md-6">
+                    <label class="form-label">Footer Struk Baris 1</label>
+                    <input type="text" id="setFooter1" class="form-control" placeholder="Terima Kasih">
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label">Footer Struk Baris 2</label>
+                    <input type="text" id="setFooter2" class="form-control" placeholder="Barang yang sudah dibeli...">
+                  </div>
+                </div>
+                <div class="row g-2 mb-3">
+                  <div class="col-md-6">
+                    <label class="form-label">Batas Peringatan Stok Menipis</label>
+                    <input type="number" id="setLowStock" class="form-control" min="0" value="3">
+                  </div>
+                  <div class="col-md-6 d-flex align-items-end">
+                    <div class="form-check mb-2">
+                      <input class="form-check-input" type="checkbox" id="setPrintCopy">
+                      <label class="form-check-label" for="setPrintCopy">Cetak 2 rangkap (Original + Copy)</label>
+                    </div>
+                  </div>
+                </div>
+                <button class="btn btn-primary" onclick="saveStoreSettings()">
+                  <i class="bi bi-check-lg"></i> Simpan Pengaturan
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-5">
+            <div class="card card-naga">
+              <div class="card-header">Database Lokal (Offline)</div>
+              <div class="card-body">
+                <p class="small text-muted mb-1">Lokasi Database:</p>
+                <div class="p-2 bg-light rounded small font-monospace mb-3 text-break" id="dbPathDisplay">Memuat...</div>
+                <div class="d-grid gap-2">
+                  <button class="btn btn-success" onclick="backupLocalDb()" id="btnBackupDb">
+                    <i class="bi bi-download"></i> Backup Database (.db)
+                  </button>
+                  <button class="btn btn-outline-warning" onclick="restoreLocalDb()" id="btnRestoreDb">
+                    <i class="bi bi-upload"></i> Restore Database (.db)
+                  </button>
+                </div>
+                <p class="small text-muted mt-3 mb-0">
+                  <i class="bi bi-info-circle"></i> Simpan file backup <code>.db</code> ke flashdisk atau folder aman secara rutin. Setelah Restore, tutup dan buka kembali aplikasi.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -358,20 +449,84 @@
           <input type="hidden" id="editProductId">
           <div class="mb-3">
             <label class="form-label">Nama Produk</label>
-            <input type="text" id="productName" class="form-control">
+            <input type="text" id="productName" class="form-control" placeholder="Cth: Voucher Telkomsel 3GB / TG Ceramic Matte">
           </div>
           <div class="mb-3">
-            <label class="form-label">Harga (Rp)</label>
-            <input type="text" id="productPrice" class="form-control" data-rupiah placeholder="0">
+            <label class="form-label">Kategori</label>
+            <select id="productCategory" class="form-select"></select>
           </div>
-          <div class="mb-3">
-            <label class="form-label">Stok</label>
-            <input type="number" id="productStock" class="form-control" min="0">
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label">Harga Jual (Rp)</label>
+              <input type="text" id="productPrice" class="form-control" data-rupiah placeholder="0">
+            </div>
+            <div class="col-6">
+              <label class="form-label">Harga Modal <span class="text-muted small">(opsional)</span></label>
+              <input type="text" id="productCostPrice" class="form-control" data-rupiah placeholder="Kosongkan jika tidak diisi">
+            </div>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-5">
+              <label class="form-label">Stok</label>
+              <input type="number" id="productStock" class="form-control" min="0" value="0">
+            </div>
+            <div class="col-7">
+              <label class="form-label">Barcode / SKU <span class="text-muted small">(opsional)</span></label>
+              <input type="text" id="productBarcode" class="form-control" placeholder="Siap untuk scanner" autocomplete="off">
+            </div>
           </div>
         </div>
         <div class="modal-footer modal-shift-footer">
           <button class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
           <button class="btn btn-primary" onclick="saveProduct()">Simpan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Categories Modal -->
+  <div class="modal fade" id="categoriesModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-shift">
+      <div class="modal-content modal-shift-content">
+        <div class="modal-header modal-shift-header">
+          <h5 class="modal-title"><i class="bi bi-tags"></i> Kelola Kategori</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <div class="input-group input-group-sm mb-2">
+              <input type="text" id="newCategoryName" class="form-control" placeholder="Nama kategori baru...">
+              <button class="btn btn-primary" onclick="addCategoryFromModal()"><i class="bi bi-plus-lg"></i> Tambah</button>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="newCategoryTracked">
+              <label class="form-check-label small" for="newCategoryTracked">Tampilkan catatan tipe HP di kasir (untuk TG / Hydrogel)</label>
+            </div>
+          </div>
+          <div id="categoriesList" class="list-group list-group-flush"></div>
+        </div>
+        <div class="modal-footer modal-shift-footer">
+          <button class="btn btn-secondary w-100" data-bs-dismiss="modal">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Product Device Logs Modal -->
+  <div class="modal fade" id="deviceLogsModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-shift">
+      <div class="modal-content modal-shift-content">
+        <div class="modal-header modal-shift-header">
+          <h5 class="modal-title"><i class="bi bi-phone"></i> Log Tipe HP Terpasang</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted mb-2">Produk: <strong id="deviceLogProductName"></strong></p>
+          <p class="small text-muted mb-3">Daftar tipe HP ini tercatat otomatis dari catatan kasir saat transaksi dan otomatis bisa dicari di POS.</p>
+          <div id="deviceLogsList" class="list-group list-group-flush"></div>
+        </div>
+        <div class="modal-footer modal-shift-footer">
+          <button class="btn btn-secondary w-100" data-bs-dismiss="modal">Tutup</button>
         </div>
       </div>
     </div>
@@ -448,21 +603,8 @@
   <script src="assets/js/auth.js"></script>
   <script src="assets/js/admin.js"></script>
   <script>
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').then(reg => {
-        reg.onupdatefound = () => {
-          const w = reg.installing;
-          w.onstatechange = () => {
-            if (w.state === 'installed' && navigator.serviceWorker.controller) {
-              const t = document.createElement('div');
-              t.style.cssText = 'position:fixed;bottom:20px;left:16px;right:16px;z-index:9999;background:#181e4c;color:#fff;padding:14px 18px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 6px 24px rgba(0,0,0,0.4);animation:slideUp 0.3s ease;font-size:0.9rem;';
-              t.innerHTML = '<div><i class="bi bi-arrow-clockwise"></i> Update tersedia</div><button class="btn btn-sm btn-warning text-dark fw-bold" style="padding:6px 14px;">Refresh</button>';
-              t.querySelector('button').onclick = () => location.reload();
-              document.body.appendChild(t);
-            }
-          };
-        };
-      });
+    if (!db.isTauri() && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
     }
     let mobileSidebar = null;
     document.addEventListener('DOMContentLoaded', function() {
