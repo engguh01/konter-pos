@@ -201,14 +201,24 @@ pub fn build_test_bytes(store_name: &str, open_drawer: bool) -> Vec<u8> {
 // ============================================================
 #[cfg(windows)]
 mod platform {
+    use core::ffi::c_void;
     use std::ffi::OsStr;
     use std::os::windows::ffi::OsStrExt;
     use std::ptr;
     use windows_sys::Win32::Graphics::Printing::{
-        ClosePrinter, EndDocPrinter, EndPagePrinter, EnumPrintersW, OpenPrinterW,
+        ClosePrinter, EndDocPrinter, EndPagePrinter, EnumPrintersW,
         StartDocPrinterW, StartPagePrinter, WritePrinter, DOC_INFO_1W,
         PRINTER_ENUM_CONNECTIONS, PRINTER_ENUM_LOCAL, PRINTER_INFO_4W,
     };
+
+    #[link(name = "winspool")]
+    extern "system" {
+        fn OpenPrinterW(
+            p_printer_name: *const u16,
+            ph_printer: *mut *mut c_void,
+            p_default: *const c_void,
+        ) -> i32;
+    }
 
     fn to_wide(s: &str) -> Vec<u16> {
         OsStr::new(s)
