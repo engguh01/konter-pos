@@ -251,6 +251,9 @@ async function clearCart() {
   if (!cart.length) return;
   if (!(await showConfirm('Kosongkan keranjang?'))) return;
   cart = [];
+  document.getElementById('paidAmount').value = '';
+  document.getElementById('discountInput').value = '0';
+  document.getElementById('discountType').value = 'nominal';
   renderCart();
   updateSummary();
   updateFab();
@@ -355,10 +358,12 @@ async function processPayment() {
 
     lastTransaction = { transaction, items: txItems };
     cart = [];
+    document.getElementById('paidAmount').value = '';
+    document.getElementById('discountInput').value = '0';
+    document.getElementById('discountType').value = 'nominal';
     renderCart();
     updateSummary();
     updateFab();
-    document.getElementById('discountInput').value = '0';
     closeMobileCart();
 
     document.getElementById('successInfo').textContent =
@@ -767,7 +772,7 @@ async function downloadBackup() {
   });
 
   const now = new Date().toLocaleString('id-ID');
-  const dateStr = new Date().toISOString().slice(0, 10);
+  const dateStr = toLocalDateString();
   const storeSlug = STORE_INFO.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'konter-pos';
 
   const ws1 = XLSX.utils.aoa_to_sheet([]);

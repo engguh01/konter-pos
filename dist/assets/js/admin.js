@@ -174,7 +174,7 @@ async function deleteCategoryFromModal(id, name) {
 // ===================== DASHBOARD =====================
 async function loadDashboard() {
   try {
-    const today = new Date().toISOString().split('T')[0];
+    const today = toLocalDateString();
     const todaySales = await db.getDailySales(today);
 
     const totalToday = todaySales.reduce((sum, t) => sum + t.total_amount, 0);
@@ -241,8 +241,8 @@ async function loadChart(range) {
       const startDate = new Date();
       startDate.setDate(startDate.getDate() - 6);
 
-      const from = startDate.toISOString().split('T')[0] + 'T00:00:00';
-      const to = endDate.toISOString().split('T')[0] + 'T23:59:59';
+      const from = toLocalDateString(startDate) + 'T00:00:00';
+      const to = toLocalDateString(endDate) + 'T23:59:59';
       const allSales = await db.getSalesSummary(from, to);
 
       const map = {};
@@ -256,7 +256,7 @@ async function loadChart(range) {
       for (let i = 6; i >= 0; i--) {
         const d = new Date();
         d.setDate(d.getDate() - i);
-        const dateStr = d.toISOString().split('T')[0];
+        const dateStr = toLocalDateString(d);
         days.push(d.toLocaleDateString('id-ID', { weekday: 'short' }));
         values.push(map[dateStr] || 0);
       }
@@ -273,7 +273,7 @@ async function loadChart(range) {
         months.push(d.toLocaleDateString('id-ID', { month: 'short' }));
 
         const firstDay = `${year}-${month}-01T00:00:00`;
-        const lastDay = new Date(year, d.getMonth() + 1, 0).toISOString().split('T')[0] + 'T23:59:59';
+        const lastDay = toLocalDateString(new Date(year, d.getMonth() + 1, 0)) + 'T23:59:59';
         const sales = await db.getSalesSummary(firstDay, lastDay);
         values.push(sales.reduce((sum, t) => sum + t.total_amount, 0));
       }
@@ -532,25 +532,25 @@ function setPreset(preset) {
 
   switch (preset) {
     case 'today':
-      from = to = now.toISOString().split('T')[0];
+      from = to = toLocalDateString(now);
       break;
     case 'week': {
       const day = now.getDay();
       const monday = new Date(now);
       monday.setDate(now.getDate() - (day === 0 ? 6 : day - 1));
-      from = monday.toISOString().split('T')[0];
-      to = now.toISOString().split('T')[0];
+      from = toLocalDateString(monday);
+      to = toLocalDateString(now);
       break;
     }
     case 'month':
-      from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
-      to = now.toISOString().split('T')[0];
+      from = toLocalDateString(new Date(now.getFullYear(), now.getMonth(), 1));
+      to = toLocalDateString(now);
       break;
     case 'lastmonth': {
       const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);
       const last = new Date(now.getFullYear(), now.getMonth(), 0);
-      from = first.toISOString().split('T')[0];
-      to = last.toISOString().split('T')[0];
+      from = toLocalDateString(first);
+      to = toLocalDateString(last);
       break;
     }
   }
@@ -1130,8 +1130,8 @@ async function showShiftDetail(shiftId) {
 
     const sales = await db.getShiftSales(shiftId);
     const trans = await db.getTransactionsByDate(
-      new Date(shift.opened_at).toISOString().split('T')[0],
-      shift.closed_at ? new Date(shift.closed_at).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+      toLocalDateString(shift.opened_at),
+      shift.closed_at ? toLocalDateString(shift.closed_at) : toLocalDateString(),
       500
     );
     const shiftTrans = trans.filter(t => t.shift_id === shiftId && t.status === 'completed');
@@ -1319,6 +1319,14 @@ async function saveUser() {
 }
 
 async function deleteUser(id) {
+  const target = allUsers.find(u => u.id === id);
+  if (target && target.role === 'admin') {
+    const adminCount = allUsers.filter(u => u.role === 'admin').length;
+    if (adminCount <= 1) {
+      showToast('Tidak dapat menghapus satu-satunya akun Admin.', 'warning');
+      return;
+    }
+  }
   if (!(await showConfirm('Yakin ingin menghapus user ini?'))) return;
   try {
     await db.deleteUser(id);

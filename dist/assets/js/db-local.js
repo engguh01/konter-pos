@@ -58,6 +58,12 @@ function cleanCostPrice(val) {
   return isNaN(n) || n < 0 ? null : n;
 }
 
+function localNowISO() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
 // ============================================================
 // SQLITE DRIVER (TAURI 2)
 // ============================================================
@@ -199,7 +205,7 @@ async function seedDefaults() {
   if (_seeded) return;
   const adminHash = await sha256('admin123');
   const kasirHash = await sha256('kasir');
-  const now = new Date().toISOString();
+  const now = localNowISO();
 
   if (isTauriEnv()) {
     const uCount = await sqlSelect('SELECT COUNT(*) as cnt FROM users');
@@ -298,7 +304,7 @@ const db = {
     const clean = String(name || '').trim();
     if (!clean) throw new Error('Nama kategori wajib diisi');
     const tracked = isDeviceTracked ? 1 : 0;
-    const now = new Date().toISOString();
+    const now = localNowISO();
 
     if (isTauriEnv()) {
       const res = await sqlExecute(
@@ -387,7 +393,7 @@ const db = {
     const cleanName = String(deviceName || '').trim();
     const key = normalizeDeviceKey(cleanName);
     if (!productId || !key) return null;
-    const now = new Date().toISOString();
+    const now = localNowISO();
 
     if (isTauriEnv()) {
       await sqlExecute(
@@ -500,14 +506,21 @@ const db = {
     const catId = data.category_id ? parseInt(data.category_id, 10) : null;
     const costPrice = cleanCostPrice(data.cost_price);
     const barcode = cleanBarcode(data.barcode);
-    const now = new Date().toISOString();
+    const now = localNowISO();
 
     if (isTauriEnv()) {
-      const res = await sqlExecute(
-        'INSERT INTO products (name, price, cost_price, stock, category_id, barcode, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
-        [cleanName, numPrice, costPrice, numStock, catId, barcode, now, now]
-      );
-      return { id: res.lastInsertId, name: cleanName, price: numPrice, cost_price: costPrice, stock: numStock, category_id: catId, barcode, created_at: now, updated_at: now };
+      try {
+        const res = await sqlExecute(
+          'INSERT INTO products (name, price, cost_price, stock, category_id, barcode, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+          [cleanName, numPrice, costPrice, numStock, catId, barcode, now, now]
+        );
+        return { id: res.lastInsertId, name: cleanName, price: numPrice, cost_price: costPrice, stock: numStock, category_id: catId, barcode, created_at: now, updated_at: now };
+      } catch (e) {
+        if (String(e).toLowerCase().includes('unique')) {
+          throw new Error('Barcode sudah digunakan produk lain');
+        }
+        throw e;
+      }
     }
 
     if (barcode) {
@@ -530,7 +543,7 @@ const db = {
   },
 
   async updateProduct(id, updates) {
-    const now = new Date().toISOString();
+    const now = localNowISO();
     if (isTauriEnv()) {
       const rows = await sqlSelect('SELECT * FROM products WHERE id = $1', [id]);
       if (!rows.length) throw new Error('Produk tidak ditemukan');
@@ -544,10 +557,17 @@ const db = {
         barcode: updates.barcode !== undefined ? cleanBarcode(updates.barcode) : cur.barcode,
         updated_at: now
       };
-      await sqlExecute(
-        'UPDATE products SET name = $1, price = $2, cost_price = $3, stock = $4, category_id = $5, barcode = $6, updated_at = $7 WHERE id = $8',
-        [next.name, next.price, next.cost_price, next.stock, next.category_id, next.barcode, next.updated_at, id]
-      );
+      try {
+        await sqlExecute(
+          'UPDATE products SET name = $1, price = $2, cost_price = $3, stock = $4, category_id = $5, barcode = $6, updated_at = $7 WHERE id = $8',
+          [next.name, next.price, next.cost_price, next.stock, next.category_id, next.barcode, next.updated_at, id]
+        );
+      } catch (e) {
+        if (String(e).toLowerCase().includes('unique')) {
+          throw new Error('Barcode sudah digunakan produk lain');
+        }
+        throw e;
+      }
       return Object.assign({ id }, cur, next);
     }
 
@@ -680,7 +700,7 @@ const db = {
       cashierUsername,
       _queuedAt
     } = opts;
-    const createdAt = _queuedAt || new Date().toISOString();
+    const createdAt = _queuedAt || localNowISO();
 
     if (isTauriEnv()) {
       const txRes = await sqlExecute(
@@ -796,7 +816,7 @@ const db = {
 
       await sqlExecute("UPDATE transactions SET status = 'refunded' WHERE id = $1", [id]);
       const items = await sqlSelect('SELECT * FROM transaction_items WHERE transaction_id = $1', [id]);
-      const now = new Date().toISOString();
+      const now = localNowISO();
       for (const it of items) {
         if (it.product_id) {
           await sqlExecute('UPDATE products SET stock = stock + $1, updated_at = $2 WHERE id = $3', [it.quantity, now, it.product_id]);
@@ -814,6 +834,7 @@ const db = {
 
     const trans = await _req(txStore.get(id));
     if (!trans) throw new Error('Transaksi tidak ditemukan');
+    if (trans.status === 'refunded') return trans;
     trans.status = 'refunded';
     await _req(txStore.put(trans));
 
@@ -860,7 +881,7 @@ const db = {
     if (current) {
       throw new Error('Sudah ada shift yang terbuka. Tutup shift sebelumnya terlebih dahulu.');
     }
-    const now = new Date().toISOString();
+    const now = localNowISO();
     if (isTauriEnv()) {
       const res = await sqlExecute(
         "INSERT INTO shifts (opening_cash, opened_by, opened_at, status) VALUES ($1, $2, $3, 'open')",
@@ -874,7 +895,7 @@ const db = {
 
   async closeShift(shiftId, closingCash, closedBy, notes) {
     const sales = await db.getShiftSales(shiftId);
-    const now = new Date().toISOString();
+    const now = localNowISO();
 
     if (isTauriEnv()) {
       const rows = await sqlSelect('SELECT * FROM shifts WHERE id = $1', [shiftId]);
@@ -979,7 +1000,7 @@ const db = {
 
   async addUser(username, password, role) {
     const hash = await sha256(password);
-    const now = new Date().toISOString();
+    const now = localNowISO();
     if (isTauriEnv()) {
       const res = await sqlExecute(
         'INSERT INTO users (username, password_hash, role, created_at, updated_at) VALUES ($1, $2, $3, $4, $5)',
@@ -994,7 +1015,7 @@ const db = {
   },
 
   async updateUser(id, updates) {
-    const now = new Date().toISOString();
+    const now = localNowISO();
     if (isTauriEnv()) {
       const rows = await sqlSelect('SELECT * FROM users WHERE id = $1', [id]);
       if (!rows.length) throw new Error('Pengguna tidak ditemukan');
@@ -1040,11 +1061,22 @@ const db = {
 
   async backupDatabase() {
     if (!isTauriEnv()) throw new Error('Backup file .db hanya tersedia di aplikasi desktop Tauri.');
+    try {
+      await sqlExecute('PRAGMA wal_checkpoint(TRUNCATE)');
+    } catch (e) {
+      console.warn('WAL checkpoint warning:', e);
+    }
     return tauriInvoke('backup_database_dialog');
   },
 
   async restoreDatabase() {
     if (!isTauriEnv()) throw new Error('Restore file .db hanya tersedia di aplikasi desktop Tauri.');
+    try {
+      await tauriInvoke('plugin:sql|close', { db: SQLITE_DB });
+      _sqliteReady = false;
+    } catch (e) {
+      console.warn('SQL close warning:', e);
+    }
     return tauriInvoke('restore_database_dialog');
   },
 

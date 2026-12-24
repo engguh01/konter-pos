@@ -11,15 +11,16 @@ async function loginKasir(username, password) {
       sessionStorage.setItem('konter_user', username);
       return true;
     }
+    return false;
   } catch (e) {
-    console.warn('DB login failed, trying fallback:', e.message);
+    console.warn('DB login failed, trying emergency fallback:', e.message);
+    if (username === HC_KASIR.user && password === HC_KASIR.pass) {
+      sessionStorage.setItem('konter_kasir', 'true');
+      sessionStorage.setItem('konter_user', username);
+      return true;
+    }
+    return false;
   }
-  if (username === HC_KASIR.user && password === HC_KASIR.pass) {
-    sessionStorage.setItem('konter_kasir', 'true');
-    sessionStorage.setItem('konter_user', username);
-    return true;
-  }
-  return false;
 }
 
 async function loginAdmin(username, password) {
@@ -31,15 +32,16 @@ async function loginAdmin(username, password) {
       sessionStorage.setItem('konter_user', username);
       return true;
     }
+    return false;
   } catch (e) {
-    console.warn('DB login failed, trying fallback:', e.message);
+    console.warn('DB login failed, trying emergency fallback:', e.message);
+    if (username === HC_ADMIN.user && password === HC_ADMIN.pass) {
+      sessionStorage.setItem('konter_admin', 'true');
+      sessionStorage.setItem('konter_user', username);
+      return true;
+    }
+    return false;
   }
-  if (username === HC_ADMIN.user && password === HC_ADMIN.pass) {
-    sessionStorage.setItem('konter_admin', 'true');
-    sessionStorage.setItem('konter_user', username);
-    return true;
-  }
-  return false;
 }
 
 function logoutKasir() {

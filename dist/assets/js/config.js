@@ -1,6 +1,6 @@
 // KONTER POS — Konfigurasi & Helper
 
-const APP_VERSION = 'v2.0.1';
+const APP_VERSION = 'v2.0.2';
 
 // Info toko dinamis (di-load dari database settings)
 let STORE_INFO = {
@@ -57,6 +57,23 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+// Format tanggal/waktu lokal PC (WIB/WITA/WIT — bukan UTC)
+function toLocalDateString(date) {
+  var d = date ? new Date(date) : new Date();
+  var y = d.getFullYear();
+  var m = String(d.getMonth() + 1).padStart(2, '0');
+  var day = String(d.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+
+function toLocalISOString(date) {
+  var d = date ? new Date(date) : new Date();
+  var h = String(d.getHours()).padStart(2, '0');
+  var mi = String(d.getMinutes()).padStart(2, '0');
+  var s = String(d.getSeconds()).padStart(2, '0');
+  return toLocalDateString(d) + 'T' + h + ':' + mi + ':' + s;
 }
 
 // Format rupiah

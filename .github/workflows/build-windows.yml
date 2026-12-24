@@ -45,9 +45,11 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Perbaikan Download Struk PNG & Export Excel (.xlsx) menggunakan dialog Save File native Windows
-            - Menampilkan catatan changelog pembaruan langsung di dalam aplikasi
-            - Penambahan file dummy-produk-konter.csv untuk pengujian impor
+            - Perbaikan zona waktu lokal (WIB/WITA/WIT) pada tanggal transaksi, shift, dashboard, grafik, dan filter laporan
+            - Perbaikan keamanan login: password default otomatis nonaktif setelah password diubah di menu Pengguna + proteksi hapus Admin terakhir
+            - Reset otomatis input Jumlah Dibayar & Diskon setelah transaksi selesai atau keranjang dikosongkan
+            - Perbaikan Backup (WAL checkpoint) & Restore database (.db) agar aman dari file lock Windows
+            - Proteksi double-refund dan pesan error barcode duplikat yang lebih jelas
           releaseDraft: false
           prerelease: false
 
