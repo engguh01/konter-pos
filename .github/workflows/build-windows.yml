@@ -1,10 +1,13 @@
-name: Build Windows Installer (Tauri)
+name: Build & Release Windows Installer (Tauri)
 
 on:
   workflow_dispatch:
   push:
     tags:
       - 'v*'
+
+permissions:
+  contents: write
 
 jobs:
   build-windows:
@@ -29,10 +32,22 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Build Tauri Windows App
-        run: npm run build
+      - name: Generate Tauri icons from logo.png
+        run: npx tauri icon logo.png
 
-      - name: Upload Windows Installers
+      - name: Build & Publish Release (Tauri Action)
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        with:
+          tagName: v__VERSION__
+          releaseName: 'Konter POS v__VERSION__'
+          releaseBody: 'Installer Windows Konter POS (offline SQLite + ESC/POS direct print + auto-updater).'
+          releaseDraft: false
+          prerelease: false
+
+      - name: Upload Windows Installers Artifact
         uses: actions/upload-artifact@v4
         with:
           name: konter-pos-windows-installer

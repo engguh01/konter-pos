@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>KONTER POS - Admin Panel</title>
-  <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
+  <link rel="icon" type="image/png" href="icons/logo.png">
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#181e4c">
+  <meta name="theme-color" content="#0F2744">
   <link href="assets/css/bootstrap.min.css" rel="stylesheet">
   <link href="assets/css/bootstrap-icons.css" rel="stylesheet">
   <link href="assets/css/fonts.css" rel="stylesheet">
@@ -107,7 +107,7 @@
         <h4 class="page-title"><i class="bi bi-speedometer2"></i> Dashboard</h4>
         <div class="row g-3 mb-4" id="statCards">
           <div class="col-6 col-md-3">
-            <div class="stat-card" style="background:linear-gradient(135deg,#181e4c,#2a3270);">
+            <div class="stat-card" style="background:linear-gradient(135deg,#0F2744,#1a3d66);">
               <div class="stat-label">Penjualan Hari Ini</div>
               <div class="stat-value" id="statTodaySales">Rp0</div>
               <div class="small opacity-75 mt-1" id="statTodayProfit"></div>
@@ -126,7 +126,7 @@
             </div>
           </div>
           <div class="col-6 col-md-3">
-            <div class="stat-card" style="background:linear-gradient(135deg,#dc3545,#bb2d3b);">
+            <div class="stat-card" style="background:linear-gradient(135deg,#FF6B00,#d95b00);">
               <div class="stat-label">Stok Menipis</div>
               <div class="stat-value" id="statLowStock">0</div>
             </div>
@@ -462,6 +462,24 @@
                 <p class="small text-muted mt-3 mb-0">
                   <i class="bi bi-info-circle"></i> Simpan file backup <code>.db</code> ke flashdisk atau folder aman secara rutin. Setelah Restore, tutup dan buka kembali aplikasi.
                 </p>
+              </div>
+            </div>
+
+            <div class="card card-naga mt-3">
+              <div class="card-header">Pembaruan Aplikasi</div>
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="small text-muted">Versi Terpasang</span>
+                  <span class="badge bg-primary" id="settingsAppVersion">v2.0.0</span>
+                </div>
+                <div id="updateStatusText" class="small text-muted mb-3">
+                  Cek pembaruan otomatis langsung dari GitHub Releases (butuh koneksi internet saat cek update).
+                </div>
+                <div class="d-grid gap-2">
+                  <button class="btn btn-outline-primary" type="button" onclick="checkAppUpdateAdmin()" id="btnCheckUpdate">
+                    <i class="bi bi-cloud-arrow-down"></i> Cek Update Sekarang
+                  </button>
+                </div>
               </div>
             </div>
           </div>

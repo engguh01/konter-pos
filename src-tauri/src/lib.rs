@@ -1,10 +1,12 @@
 mod escpos;
 
+use serde::Serialize;
 use std::fs;
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_sql::{Migration, MigrationKind};
+use tauri_plugin_updater::UpdaterExt;
 
 const DB_FILENAME: &str = "konter_pos.db";
 
@@ -90,6 +92,48 @@ fn restore_database_dialog(app: AppHandle) -> Result<Option<String>, String> {
     fs::write(&db_path, &bytes).map_err(|e| format!("Gagal memulihkan database: {}", e))?;
 
     Ok(Some(src_path.to_string_lossy().to_string()))
+}
+
+#[derive(Serialize)]
+struct UpdateInfo {
+    version: String,
+    current_version: String,
+    body: String,
+}
+
+#[tauri::command]
+async fn check_app_update(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
+    let updater = app
+        .updater()
+        .map_err(|e| format!("Gagal inisialisasi updater: {}", e))?;
+    match updater.check().await {
+        Ok(Some(update)) => Ok(Some(UpdateInfo {
+            version: update.version.clone(),
+            current_version: update.current_version.clone(),
+            body: update.body.clone().unwrap_or_default(),
+        })),
+        Ok(None) => Ok(None),
+        Err(e) => Err(format!("Gagal mengecek update: {}", e)),
+    }
+}
+
+#[tauri::command]
+async fn install_app_update(app: AppHandle) -> Result<(), String> {
+    let updater = app
+        .updater()
+        .map_err(|e| format!("Gagal inisialisasi updater: {}", e))?;
+    let update = updater
+        .check()
+        .await
+        .map_err(|e| format!("Gagal mengecek update: {}", e))?
+        .ok_or_else(|| "Tidak ada update yang tersedia.".to_string())?;
+
+    update
+        .download_and_install(|_chunk, _total| {}, || {})
+        .await
+        .map_err(|e| format!("Gagal mengunduh/memasang update: {}", e))?;
+
+    app.restart();
 }
 
 fn db_migrations() -> Vec<Migration> {
@@ -223,10 +267,14 @@ pub fn run() {
         )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
             get_db_path,
             backup_database_dialog,
             restore_database_dialog,
+            check_app_update,
+            install_app_update,
             escpos::list_printers,
             escpos::print_escpos_receipt,
             escpos::test_escpos_printer

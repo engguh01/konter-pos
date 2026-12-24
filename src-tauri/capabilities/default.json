@@ -11,6 +11,8 @@
     "sql:allow-select",
     "sql:allow-close",
     "dialog:default",
-    "fs:default"
+    "fs:default",
+    "updater:default",
+    "process:default"
   ]
 }

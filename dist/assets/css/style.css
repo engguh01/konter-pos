@@ -1,27 +1,27 @@
 /* ============================================================
-   NAGA ACC POS — Enterprise Design System
+   KONTER POS — Design System
    ============================================================ */
 
 /* ── Design Tokens ── */
 :root {
   /* Brand Colors */
-  --primary: #181e4c;
-  --primary-light: #2a3270;
-  --primary-dark: #0f1333;
-  --primary-deeper: #090d24;
-  --secondary: #f5ce0f;
-  --secondary-light: #f7d83d;
-  --secondary-dark: #d4b10a;
-  --secondary-glow: rgba(245, 206, 15, 0.35);
+  --primary: #0F2744;
+  --primary-light: #1a3d66;
+  --primary-dark: #0a1b30;
+  --primary-deeper: #061220;
+  --secondary: #FF6B00;
+  --secondary-light: #ff8533;
+  --secondary-dark: #d95b00;
+  --secondary-glow: rgba(255, 107, 0, 0.35);
 
   /* Neutral Palette */
-  --bg-body: #f0f2f5;
+  --bg-body: #F4F6F9;
   --bg-surface: #ffffff;
   --bg-surface-hover: #f8f9fb;
-  --bg-muted: #f4f6f8;
+  --bg-muted: #F4F6F9;
   --text-primary: #1a1d2e;
-  --text-secondary: #4a5068;
-  --text-muted: #6c757d;
+  --text-secondary: #55657a;
+  --text-muted: #7A8A9E;
   --border-color: #e2e6ed;
   --border-light: #eef1f6;
 
@@ -41,8 +41,8 @@
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
   --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.12);
   --shadow-xl: 0 20px 60px rgba(0, 0, 0, 0.18);
-  --shadow-glow: 0 0 24px rgba(245, 206, 15, 0.15);
-  --shadow-primary: 0 4px 20px rgba(24, 30, 76, 0.25);
+  --shadow-glow: 0 0 24px rgba(255, 107, 0, 0.15);
+  --shadow-primary: 0 4px 20px rgba(15, 39, 68, 0.25);
 
   /* Radius */
   --radius-sm: 6px;
@@ -94,18 +94,18 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(24, 30, 76, 0.15);
+  background: rgba(15, 39, 68, 0.15);
   border-radius: 10px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(24, 30, 76, 0.3);
+  background: rgba(15, 39, 68, 0.3);
 }
 
 /* Firefox */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(24, 30, 76, 0.15) transparent;
+  scrollbar-color: rgba(15, 39, 68, 0.15) transparent;
 }
 
 /* ── Brand Color Overrides ── */
@@ -178,7 +178,7 @@ body {
 .btn-secondary:focus {
   background: linear-gradient(135deg, var(--secondary-light) 0%, var(--secondary) 100%);
   color: var(--primary-dark) !important;
-  box-shadow: 0 4px 16px rgba(245, 206, 15, 0.35);
+  box-shadow: 0 4px 16px rgba(255, 107, 0, 0.35);
   transform: translateY(-1px);
 }
 
@@ -251,7 +251,7 @@ body {
 .form-control:focus,
 .form-select:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(24, 30, 76, 0.1);
+  box-shadow: 0 0 0 3px rgba(15, 39, 68, 0.1);
 }
 
 .form-control::placeholder {
@@ -370,7 +370,7 @@ body {
 .login-page::before {
   width: 400px;
   height: 400px;
-  background: rgba(245, 206, 15, 0.12);
+  background: rgba(255, 107, 0, 0.12);
   top: -100px;
   right: -100px;
   animation-delay: 0s;
@@ -462,7 +462,7 @@ body {
 }
 
 .login-card .nav-pills .nav-link:not(.active):hover {
-  background: rgba(24, 30, 76, 0.06);
+  background: rgba(15, 39, 68, 0.06);
   color: var(--primary);
 }
 
@@ -478,7 +478,7 @@ body {
 
 .login-card .form-control:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 4px rgba(24, 30, 76, 0.08);
+  box-shadow: 0 0 0 4px rgba(15, 39, 68, 0.08);
   background: #fff;
 }
 
@@ -496,11 +496,11 @@ body {
 }
 
 .login-btn.btn-primary:hover {
-  box-shadow: 0 8px 28px rgba(24, 30, 76, 0.35);
+  box-shadow: 0 8px 28px rgba(15, 39, 68, 0.35);
 }
 
 .login-btn.btn-secondary:hover {
-  box-shadow: 0 8px 28px rgba(245, 206, 15, 0.35);
+  box-shadow: 0 8px 28px rgba(255, 107, 0, 0.35);
 }
 
 /* ============================================================
@@ -656,7 +656,7 @@ body {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, rgba(245, 206, 15, 0.03), transparent);
+  background: linear-gradient(135deg, rgba(255, 107, 0, 0.03), transparent);
   opacity: 0;
   transition: opacity var(--duration-normal);
 }
@@ -664,7 +664,7 @@ body {
 .product-card:hover {
   border-color: var(--secondary);
   transform: translateY(-3px);
-  box-shadow: var(--shadow-md), 0 0 0 1px rgba(245, 206, 15, 0.1);
+  box-shadow: var(--shadow-md), 0 0 0 1px rgba(255, 107, 0, 0.1);
 }
 
 .product-card:hover::before {
@@ -862,7 +862,7 @@ body {
 }
 
 .pos-cart-footer .btn-primary.w-100:hover {
-  box-shadow: 0 6px 24px rgba(24, 30, 76, 0.4);
+  box-shadow: 0 6px 24px rgba(15, 39, 68, 0.4);
   transform: translateY(-2px);
 }
 
@@ -1011,7 +1011,7 @@ body {
 }
 
 .table-naga tbody tr:hover {
-  background: rgba(24, 30, 76, 0.025);
+  background: rgba(15, 39, 68, 0.025);
 }
 
 .table-naga tbody tr:nth-child(even) {
@@ -1019,7 +1019,7 @@ body {
 }
 
 .table-naga tbody tr:nth-child(even):hover {
-  background: rgba(24, 30, 76, 0.035);
+  background: rgba(15, 39, 68, 0.035);
 }
 
 /* ── Receipt / Print ── */
@@ -1399,7 +1399,7 @@ body {
   background: rgba(255, 255, 255, 0.15);
   border-color: var(--secondary);
   color: #fff;
-  box-shadow: 0 0 0 3px rgba(245, 206, 15, 0.12);
+  box-shadow: 0 0 0 3px rgba(255, 107, 0, 0.12);
 }
 
 .pos-search .search-icon {
@@ -1669,7 +1669,7 @@ body {
     border: 2px solid rgba(255, 255, 255, 0.15);
     border-radius: var(--radius-pill);
     padding: 12px 20px;
-    box-shadow: 0 6px 28px rgba(24, 30, 76, 0.5);
+    box-shadow: 0 6px 28px rgba(15, 39, 68, 0.5);
     cursor: pointer;
     font-weight: 700;
     font-size: 1rem;
@@ -1695,7 +1695,7 @@ body {
     font-size: 0.82rem;
     font-weight: 800;
     padding: 0 4px;
-    box-shadow: 0 2px 6px rgba(245, 206, 15, 0.3);
+    box-shadow: 0 2px 6px rgba(255, 107, 0, 0.3);
   }
   .cart-fab .fab-total {
     font-size: 0.9rem;
@@ -1956,7 +1956,7 @@ body {
 
 /* ── Extra: Selection color ── */
 ::selection {
-  background: rgba(245, 206, 15, 0.25);
+  background: rgba(255, 107, 0, 0.25);
   color: var(--primary);
 }
 
@@ -2056,16 +2056,16 @@ body.has-offline-banner .pos-cart-items {
   background: rgba(255, 255, 255, 0.24);
 }
 .cat-chip.active {
-  background: #f5ce0f;
-  color: #181e4c;
-  border-color: #f5ce0f;
+  background: #FF6B00;
+  color: #FFFFFF;
+  border-color: #FF6B00;
 }
 .product-cat {
   font-size: 0.68rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.4px;
-  color: #6c757d;
+  color: #7A8A9E;
   margin-bottom: 2px;
 }
 .device-match-badge {

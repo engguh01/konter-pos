@@ -297,8 +297,8 @@ function renderChart(labels, data) {
       datasets: [{
         label: 'Penjualan',
         data,
-        backgroundColor: 'rgba(24, 30, 76, 0.7)',
-        borderColor: '#181e4c',
+        backgroundColor: 'rgba(15, 39, 68, 0.82)',
+        borderColor: '#0F2744',
         borderWidth: 1,
         borderRadius: 4
       }]
@@ -1377,6 +1377,8 @@ async function loadSettingsPage() {
     document.getElementById('btnBackupDb').disabled = !isDesktop;
     document.getElementById('btnRestoreDb').disabled = !isDesktop;
     document.getElementById('btnTestPrinter').disabled = !isDesktop;
+    document.getElementById('btnCheckUpdate').disabled = !isDesktop;
+    document.getElementById('settingsAppVersion').textContent = APP_VERSION;
   } catch (err) {
     console.error('Load settings error:', err);
   }
@@ -1426,6 +1428,34 @@ async function testEscposPrinterBtn() {
     showToast('Tes cetak ESC/POS berhasil dikirim ke ' + printerName, 'success');
   } catch (err) {
     showToast('Gagal tes printer: ' + err, 'error');
+  }
+}
+
+async function checkAppUpdateAdmin() {
+  const btn = document.getElementById('btnCheckUpdate');
+  const statusEl = document.getElementById('updateStatusText');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Mengecek update...';
+  try {
+    const info = await db.checkAppUpdate();
+    if (!info) {
+      statusEl.innerHTML = '<span class="text-success"><i class="bi bi-check-circle"></i> Aplikasi sudah menggunakan versi terbaru.</span>';
+      showToast('Aplikasi sudah versi terbaru', 'success');
+    } else {
+      statusEl.innerHTML = `<span class="text-primary fw-semibold">Update v${escapeHtml(info.version)} tersedia!</span>`;
+      const ok = await showConfirm(`Update Konter POS v${info.version} tersedia (saat ini v${info.current_version}). Unduh & pasang sekarang? Data POS Anda tetap aman.`);
+      if (ok) {
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Mengunduh & memasang...';
+        statusEl.textContent = 'Sedang mengunduh pembaruan, aplikasi akan restart otomatis setelah selesai...';
+        await db.installAppUpdate();
+      }
+    }
+  } catch (err) {
+    statusEl.innerHTML = `<span class="text-danger">${escapeHtml(String(err))}</span>`;
+    showToast('Gagal cek update: ' + err, 'error');
+  } finally {
+    btn.disabled = !db.isTauri();
+    btn.innerHTML = '<i class="bi bi-cloud-arrow-down"></i> Cek Update Sekarang';
   }
 }
 

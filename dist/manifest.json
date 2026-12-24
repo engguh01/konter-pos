@@ -3,13 +3,13 @@
   "short_name": "KONTER POS",
   "start_url": "index.html",
   "display": "standalone",
-  "background_color": "#181e4c",
-  "theme_color": "#181e4c",
+  "background_color": "#0F2744",
+  "theme_color": "#0F2744",
   "icons": [
     {
-      "src": "icons/logo.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
+      "src": "icons/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
     }
   ]
 }

@@ -1,27 +1,55 @@
-# KONTER POS
+<p align="center">
+  <img src="logo.png" alt="Konter POS" width="96" />
+</p>
 
-Aplikasi Point of Sale (POS) dan manajemen stok **full offline** berbasis **Tauri 2 + SQLite**, khusus untuk konter HP (Voucher, Tempered Glass, Hydrogel, Aksesoris).
+# Konter POS
 
-## Fitur Utama
+Aplikasi kasir dan stok barang **full offline** untuk Windows, dibuat khusus buat operasional konter HP yang sehari-hari jualan **voucher data, tempered glass (TG), hydrogel, dan aksesoris**.
 
-* **Desktop Windows App (Tauri 2 + SQLite):** 100% offline, database tersimpan permanen di 1 file `.db` lokal (bukan cache browser), dilengkapi tombol **Backup & Restore `.db`** 1-klik.
-* **Kategori Produk & Filter Cepat:** Kategori bawaan (`Voucher`, `Tempered Glass`, `Hydrogel`, `Aksesoris`, `Lainnya`) + kelola kategori di Admin & chip filter cepat di POS Kasir.
-* **Log Tag Persamaan Tipe HP Otomatis (TG & Hydrogel):** Saat kasir menjual produk TG/Hydrogel, muncul kolom catatan opsional *"Tipe HP dipasang"*. Catatan ini otomatis tercatat ke log persamaan produk, sehingga saat kasir mencari tipe HP di POS, sistem menampilkan TG/Hydrogel yang pernah terpasang lengkap dengan jumlah pemakaiannya.
-* **Harga Modal Opsional:** Harga modal tidak wajib diisi; jika diisi, Dashboard & Export Excel otomatis menampilkan estimasi laba.
-* **Siap Barcode Scanner:** Kolom barcode/SKU opsional di produk; tekan `Enter` saat scan barcode di kolom search POS otomatis menambahkan item ke keranjang.
-* **Pengaturan Konter Dinamis:** Nama konter, alamat, no. HP, footer struk, batas stok menipis, dan opsi cetak 1x/2x rangkap bisa diubah langsung dari menu Pengaturan Admin.
-* **Manajemen Shift, Refund, Import CSV, Export XLS, & Struk Thermal 48mm.**
+Dibangun pakai **Tauri 2 + SQLite lokal** — jadi bentuknya langsung aplikasi desktop Windows (`.exe` / `.msi`), tidak butuh internet, tidak perlu install XAMPP/MySQL, dan ringan dijalankan di PC atau laptop kasir spek standar.
 
-## Login Default
+---
 
-* **Admin:** `admin` / `admin123`
-* **Kasir:** `kasir` / `kasir`
+## Kenapa dibuat seperti ini?
 
-*(Segera ubah password di menu **Admin → Pengguna** setelah pertama kali login.)*
+Konter HP punya kebiasaan kerja yang sedikit beda dari toko kelontong biasa:
 
-## Menjalankan Preview di Browser (Mode Dev Cepat)
+- **Persamaan TG & Hydrogel tidak perlu dikarang dari awal.** Waktu kasir menjual produk berkategori *Tempered Glass* atau *Hydrogel*, ada kolom kecil opsional buat ngetik tipe HP yang baru saja dipasang (misalnya `Redmi Note 12`). Catatan itu otomatis masuk ke log produk. Lain kali ada pembeli cari TG buat `Redmi Note 12`, kasir tinggal ketik tipe HP-nya di kolom cari — produk yang pernah terpasang akan langsung muncul lengkap dengan catatan sudah berapa kali terpasang.
+- **Harga modal tidak wajib diisi.** Kalau belum sempat input modal semua barang, biarkan kosong saja. Untuk barang yang modalnya sudah diisi (misalnya voucher yang marginnya tipis), Dashboard dan laporan Excel akan otomatis menghitung estimasi labanya.
+- **Input manual oke, scanner barcode juga siap.** Belum punya scanner? Cari manual pakai nama barang dan filter kategori (`Voucher`, `Tempered Glass`, `Hydrogel`, `Aksesoris`) tetap cepat. Kalau nanti sudah pakai USB barcode scanner, tinggal scan + `Enter` di kolom pencarian, barang langsung masuk keranjang.
+- **Cetak struk thermal langsung tanpa popup.** Selain cetak lewat dialog Windows biasa dan simpan struk PNG (buat dikirim ke WA), ada mode **Direct Print ESC/POS** untuk printer thermal 58mm — klik cetak langsung keluar kertas, plus opsi buka laci kasir otomatis (Cash Drawer RJ11).
+- **Database aman di 1 file `.db`.** Data tidak menumpang di cache browser. Ada tombol **Backup & Restore `.db`** 1-klik di halaman Pengaturan Admin supaya gampang dicadangkan ke flashdisk.
 
-Database otomatis fallback ke IndexedDB jika dibuka di browser:
+---
+
+## Fitur yang Tersedia
+
+- **POS Kasir:** keranjang, diskon (Rp / %), pembayaran Tunai & QRIS, hitung kembalian, filter chip kategori, pencarian nama/barcode/tipe HP, serta riwayat transaksi shift berjalan.
+- **Manajemen Shift:** buka toko (uang modal laci), tutup toko (hitung selisih kas pas/lebih/kurang), dan rekap shift di Admin.
+- **Manajemen Barang & Kategori:** tambah/edit/hapus produk, atur kategori mana yang perlu mencatat tipe HP, lihat & hapus log tipe HP kalau kasir salah ketik, impor massal via CSV, dan ekspor stok ke Excel (`.xlsx`).
+- **Transaksi & Refund:** filter per tanggal (hari ini, minggu ini, bulan ini, bulan lalu), refund transaksi yang otomatis mengembalikan stok, dan ekspor laporan penjualan ke Excel.
+- **Pengaturan Konter Dinamis:** ubah nama konter, alamat, nomor WA, teks footer struk, batas stok menipis, mode printer ESC/POS, dan cek update aplikasi langsung dari dalam program.
+
+---
+
+## Cara Install & Mulai Pakai (Windows)
+
+1. Buka halaman [**Releases**](https://github.com/engguh01/konter-pos/releases) di repo ini.
+2. Download installer Windows terbaru (`.exe` atau `.msi`) lalu jalankan seperti biasa.
+3. Login pakai akun bawaan:
+   - **Admin:** `admin` / `admin123`
+   - **Kasir:** `kasir` / `kasir`
+4. Masuk ke **Admin → Pengaturan** untuk mengganti nama konter, alamat, dan printer thermal Anda. Jangan lupa ganti password default di menu **Pengguna**.
+
+### Update Aplikasi
+Kalau nanti ada versi baru, tinggal klik **Cek Update Sekarang** di menu **Admin → Pengaturan** (atau ikon awan di header kasir) saat PC sedang tersambung internet. Aplikasi akan mengunduh pembaruan dan restart otomatis — **data stok dan transaksi di SQLite tetap aman tidak ikut terhapus**.
+
+---
+
+## Untuk Developer
+
+### Preview Cepat di Browser (tanpa build Rust)
+Kalau hanya ingin mengedit tampilan atau mencoba alur di browser, database otomatis fallback ke IndexedDB:
 
 ```bash
 cd dist
@@ -29,18 +57,19 @@ python3 -m http.server 57319
 # Buka http://localhost:57319
 ```
 
-## Build Installer Windows (.exe / .msi)
-
-### Opsi 1: Otomatis via GitHub Actions (Tanpa Install Rust Lokal)
-1. Buka tab **Actions** di repository GitHub ini.
-2. Pilih workflow **Build Windows Installer (Tauri)** → klik **Run workflow**.
-3. Setelah selesai, download artifact `konter-pos-windows-installer` (berisi installer `.exe` dan `.msi`).
-
-### Opsi 2: Build Lokal di Windows
-Prasyarat: Node.js 20+, Rust (`rustup`), dan Microsoft Visual Studio C++ Build Tools.
+### Build Lokal (Windows)
+Pastikan sudah terpasang Node.js 20+, Rust (`rustup`), dan Visual Studio C++ Build Tools:
 
 ```bash
 npm install
-npm run dev    # jalankan mode desktop dev
-npm run build  # build installer .exe & .msi di src-tauri/target/release/bundle/
+npx tauri icon logo.png
+npm run dev     # mode development desktop
+npm run build   # build installer .exe & .msi
+```
+
+### Menjalankan Tes Otomatis (Playwright E2E)
+```bash
+npm install
+npx playwright install chromium
+npm run test:e2e
 ```

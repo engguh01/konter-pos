@@ -811,12 +811,39 @@ function downloadBackup() {
   XLSX.writeFile(wb, `${storeSlug}-backup-${dateStr}.xlsx`);
 }
 
+// Auto-update check from POS header (Tauri desktop)
+async function checkPosUpdate() {
+  const btn = document.getElementById('btnPosUpdate');
+  if (!btn) return;
+  btn.disabled = true;
+  try {
+    const info = await db.checkAppUpdate();
+    if (!info) {
+      showToast('Aplikasi sudah versi terbaru', 'success');
+    } else {
+      const ok = await showConfirm(`Update Konter POS v${info.version} tersedia. Unduh & pasang sekarang?`);
+      if (ok) {
+        showToast('Mengunduh update, aplikasi akan restart otomatis...', 'info');
+        await db.installAppUpdate();
+      }
+    }
+  } catch (err) {
+    showToast('Gagal cek update: ' + err, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 // Init
 document.addEventListener('DOMContentLoaded', async () => {
   if (!checkKasirAuth()) return;
   setupRupiahInputs();
   document.getElementById('userDisplay').textContent = 'Kasir: ' + getCurrentUser();
   document.getElementById('versionDisplay').textContent = APP_VERSION;
+  if (db.isTauri()) {
+    const upBtn = document.getElementById('btnPosUpdate');
+    if (upBtn) upBtn.classList.remove('d-none');
+  }
   try {
     await db.init();
     await loadStoreInfo();

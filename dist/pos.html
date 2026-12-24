@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>KONTER POS - Kasir</title>
-  <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
+  <link rel="icon" type="image/png" href="icons/logo.png">
   <link href="assets/css/bootstrap.min.css" rel="stylesheet">
   <link href="assets/css/bootstrap-icons.css" rel="stylesheet">
   <link href="assets/css/fonts.css" rel="stylesheet">
   <link href="assets/css/style.css" rel="stylesheet">
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#181e4c">
+  <meta name="theme-color" content="#0F2744">
 </head>
 <body>
   <div class="pos-page">
@@ -20,6 +20,9 @@
         <span class="store-name" data-store-name>KONTER POS</span>
         <span id="versionDisplay" class="ms-1 small opacity-50"></span>
         <small class="ms-2 opacity-75" id="clockDisplay"></small>
+        <button class="btn btn-sm btn-outline-light ms-2 d-none" id="btnPosUpdate" onclick="checkPosUpdate()" title="Cek update aplikasi">
+          <i class="bi bi-cloud-arrow-down"></i>
+        </button>
       </div>
       <div class="d-flex align-items-center gap-1">
         <span id="shiftStatus" class="d-none d-md-inline me-1"></span>

@@ -1062,5 +1062,16 @@ const db = {
   async testEscposPrinter(printerName, storeName, openDrawer) {
     if (!isTauriEnv()) throw new Error('Tes printer ESC/POS hanya tersedia di aplikasi desktop Tauri.');
     return tauriInvoke('test_escpos_printer', { printerName, storeName, openDrawer: !!openDrawer });
+  },
+
+  // ── Native Auto-Updater (Tauri) ──
+  async checkAppUpdate() {
+    if (!isTauriEnv()) return null;
+    return tauriInvoke('check_app_update');
+  },
+
+  async installAppUpdate() {
+    if (!isTauriEnv()) throw new Error('Auto-update hanya tersedia di aplikasi desktop Tauri.');
+    return tauriInvoke('install_app_update');
   }
 };
