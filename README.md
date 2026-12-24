@@ -66,10 +66,3 @@ npx tauri icon logo.png
 npm run dev     # mode development desktop
 npm run build   # build installer .exe & .msi
 ```
-
-### Menjalankan Tes Otomatis (Playwright E2E)
-```bash
-npm install
-npx playwright install chromium
-npm run test:e2e
-```
