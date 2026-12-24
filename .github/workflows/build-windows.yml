@@ -45,9 +45,9 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Polish UI Navy #0F2744 + Oranye #FF6B00 (tombol BAYAR oranye, hover kartu produk halus 60fps, kontras teks tombol & indikator sidebar aktif)
-            - Export Excel Penjualan lengkap 2 sheet (Penjualan dengan kolom Daftar Item + Detail Item per barang beserta catatan tipe HP, modal, & estimasi laba)
-            - Optimasi animasi modal & login agar jauh lebih mulus tanpa lag blur WebView2
+            - Laporan & filter Transaksi kini bisa dipilih per Kategori (misal: Hydrogel only, Tempered Glass only, Voucher only, dll)
+            - Ringkasan omset, total qty terjual, & estimasi laba otomatis menyesuaikan kategori yang dipilih
+            - Export Excel Penjualan kini terdiri dari 3 sheet: Penjualan, Detail Item (dengan kolom Kategori), dan Rekap Kategori otomatis
           releaseDraft: false
           prerelease: false
 

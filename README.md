@@ -27,7 +27,7 @@ Konter HP punya kebiasaan kerja yang sedikit beda dari toko kelontong biasa:
 - **POS Kasir:** keranjang, diskon (Rp / %), pembayaran Tunai & QRIS, hitung kembalian, filter chip kategori, pencarian nama/barcode/tipe HP, serta riwayat transaksi shift berjalan.
 - **Manajemen Shift:** buka toko (uang modal laci), tutup toko (hitung selisih kas pas/lebih/kurang), backup shift Excel, dan rekap shift di Admin.
 - **Manajemen Barang & Kategori:** tambah/edit/hapus produk, atur kategori mana yang perlu mencatat tipe HP, lihat & hapus log tipe HP kalau kasir salah ketik, impor massal via CSV (tersedia contoh [dummy-produk-konter.csv](dummy-produk-konter.csv)), dan ekspor stok ke Excel (`.xlsx`).
-- **Transaksi, Refund & Laporan Excel 2 Sheet:** filter per tanggal (waktu lokal WIB/WITA/WIT), refund transaksi yang otomatis mengembalikan stok, serta ekspor laporan penjualan Excel berisi **Sheet Penjualan** (ringkasan + kolom Daftar Item) dan **Sheet Detail Item** (rincian per barang, catatan tipe HP, modal, & estimasi laba).
+- **Transaksi, Refund & Laporan Per Kategori (Excel 3 Sheet):** filter per tanggal (waktu lokal WIB/WITA/WIT) dan per **Kategori** (misal *Hydrogel only*, *Tempered Glass only*, *Voucher only*), refund transaksi yang otomatis mengembalikan stok, serta ekspor laporan penjualan Excel berisi **Sheet Penjualan**, **Sheet Detail Item**, dan **Sheet Rekap Kategori** otomatis.
 - **Pengaturan Konter & Auto-Update:** ubah nama konter, alamat, nomor WA, teks footer struk, batas stok menipis, mode printer ESC/POS, jadwal Auto-Backup `.db`, dan cek update aplikasi beserta changelog langsung dari dalam program.
 
 ---

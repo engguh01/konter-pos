@@ -10,6 +10,7 @@ let transSortDir = 'desc';
 let transPage = 1;
 const TRANS_PER_PAGE = 20;
 let transItemsMap = {};
+let transItemsRawMap = {};
 
 // Products state
 let allProducts = [];
@@ -88,13 +89,20 @@ async function loadCategories() {
 
 function populateCategoryDropdowns() {
   const filterSel = document.getElementById('prodCategoryFilter');
+  const transCatSel = document.getElementById('transCategoryFilter');
   const formSel = document.getElementById('productCategory');
   const prevFilter = filterSel ? filterSel.value : 'all';
+  const prevTransCat = transCatSel ? transCatSel.value : 'all';
 
   if (filterSel) {
     filterSel.innerHTML = '<option value="all">Semua Kategori</option>' +
       allCategories.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
     filterSel.value = prevFilter || 'all';
+  }
+  if (transCatSel) {
+    transCatSel.innerHTML = '<option value="all">Semua Kategori</option>' +
+      allCategories.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+    transCatSel.value = prevTransCat || 'all';
   }
   if (formSel) {
     formSel.innerHTML = '<option value="">-- Tanpa Kategori --</option>' +
@@ -526,6 +534,28 @@ async function deleteDeviceLog(logId, productId) {
 // ===================== TRANSACTIONS =====================
 let currentFilterFrom = '';
 let currentFilterTo = '';
+let currentFilterCategory = 'all';
+
+function getSelectedCategoryInfo() {
+  const sel = document.getElementById('transCategoryFilter');
+  const val = sel ? sel.value : 'all';
+  if (!val || val === 'all') return { id: 'all', name: 'Semua Kategori' };
+  const cid = parseInt(val, 10);
+  const found = allCategories.find(c => c.id === cid);
+  return { id: cid, name: found ? found.name : 'Kategori #' + cid };
+}
+
+async function buildProductCategoryLookup() {
+  const prods = allProducts.length ? allProducts : await db.getProducts();
+  const map = {};
+  prods.forEach(p => {
+    map[p.id] = {
+      category_id: p.category_id || null,
+      category_name: p.category_name || 'Tanpa Kategori'
+    };
+  });
+  return map;
+}
 
 function setPreset(preset) {
   const now = new Date();
@@ -564,37 +594,81 @@ function setPreset(preset) {
 function applyDateFilter() {
   currentFilterFrom = document.getElementById('filterFrom').value;
   currentFilterTo = document.getElementById('filterTo').value;
+  const catSel = document.getElementById('transCategoryFilter');
+  currentFilterCategory = catSel ? catSel.value : 'all';
   loadTransactionsTable(currentFilterFrom, currentFilterTo);
 }
 
 async function loadTransactionsTable(from = '', to = '') {
   try {
-    const data = from || to
-      ? await db.getTransactionsByDate(from, to, 500)
-      : await db.getTransactions(100);
+    const catInfo = getSelectedCategoryInfo();
+    currentFilterCategory = String(catInfo.id);
+
+    const rawData = from || to
+      ? await db.getTransactionsByDate(from, to, 1000)
+      : await db.getTransactions(200);
+
+    const prodCatMap = await buildProductCategoryLookup();
+    transItemsMap = {};
+    transItemsRawMap = {};
+
+    if (rawData.length > 0) {
+      const ids = rawData.map(t => t.id);
+      const items = await db.getTransactionItemsBatch(ids);
+      items.forEach(item => {
+        const meta = (item.product_id && prodCatMap[item.product_id])
+          ? prodCatMap[item.product_id]
+          : { category_id: null, category_name: 'Tanpa Kategori' };
+        const enriched = Object.assign({}, item, meta);
+        if (!transItemsRawMap[item.transaction_id]) transItemsRawMap[item.transaction_id] = [];
+        transItemsRawMap[item.transaction_id].push(enriched);
+      });
+    }
+
+    let data = rawData;
+    if (catInfo.id !== 'all') {
+      data = rawData.filter(t => {
+        const list = transItemsRawMap[t.id] || [];
+        return list.some(it => it.category_id === catInfo.id);
+      });
+    }
+
+    data.forEach(t => {
+      const list = transItemsRawMap[t.id] || [];
+      const shown = catInfo.id === 'all' ? list : list.filter(it => it.category_id === catInfo.id);
+      transItemsMap[t.id] = shown.map(it => it.note ? `${it.product_name} (${it.note})` : it.product_name);
+    });
 
     const completed = data.filter(t => t.status === 'completed');
-    const totalOmset = completed.reduce((s, t) => s + t.total_amount, 0);
-    const count = completed.length;
-
-    document.getElementById('filterSummary').textContent =
-      count ? `${count} transaksi | Omset: ${formatRupiah(totalOmset)}` : '';
+    if (catInfo.id === 'all') {
+      const totalOmset = completed.reduce((s, t) => s + t.total_amount, 0);
+      document.getElementById('filterSummary').textContent =
+        completed.length ? `${completed.length} transaksi | Omset: ${formatRupiah(totalOmset)}` : '';
+    } else {
+      let catOmset = 0;
+      let catQty = 0;
+      let catProfit = 0;
+      let hasCost = false;
+      completed.forEach(t => {
+        (transItemsRawMap[t.id] || []).forEach(it => {
+          if (it.category_id === catInfo.id) {
+            catOmset += it.subtotal;
+            catQty += it.quantity;
+            if (it.cost_price !== null && it.cost_price !== undefined) {
+              catProfit += (it.price - it.cost_price) * it.quantity;
+              hasCost = true;
+            }
+          }
+        });
+      });
+      document.getElementById('filterSummary').textContent = completed.length
+        ? `${catInfo.name}: ${catQty} item (${completed.length} trx) | Omset: ${formatRupiah(catOmset)}${hasCost ? ' | Est. Laba: ' + formatRupiah(catProfit) : ''}`
+        : `Tidak ada transaksi kategori ${catInfo.name}`;
+    }
 
     allTransactions = data;
 
-    if (data.length > 0) {
-      const ids = data.map(t => t.id);
-      const items = await db.getTransactionItemsBatch(ids);
-      transItemsMap = {};
-      items.forEach(item => {
-        if (!transItemsMap[item.transaction_id]) transItemsMap[item.transaction_id] = [];
-        transItemsMap[item.transaction_id].push(item.note ? `${item.product_name} (${item.note})` : item.product_name);
-      });
-    } else {
-      transItemsMap = {};
-    }
-
-    if (from || to) {
+    if (from || to || catInfo.id !== 'all') {
       transSearchTerm = document.getElementById('transSearch').value.trim().toLowerCase();
     } else {
       document.getElementById('transSearch').value = '';
@@ -797,18 +871,52 @@ async function exportSalesXLS() {
   try {
     const from = currentFilterFrom || '';
     const to = currentFilterTo || '';
-    const data = (from || to)
+    const catInfo = getSelectedCategoryInfo();
+    const rawData = (from || to)
       ? await db.getTransactionsByDate(from, to, 5000)
       : await db.getTransactions(5000);
 
-    if (!data.length) {
+    if (!rawData.length) {
       showToast('Tidak ada transaksi untuk diexport', 'warning');
+      return;
+    }
+
+    const prodCatMap = await buildProductCategoryLookup();
+    const rawItems = await db.getTransactionItemsBatch(rawData.map(t => t.id));
+    const allEnrichedItems = rawItems.map(it => {
+      const meta = (it.product_id && prodCatMap[it.product_id])
+        ? prodCatMap[it.product_id]
+        : { category_id: null, category_name: 'Tanpa Kategori' };
+      return Object.assign({}, it, meta);
+    });
+
+    const filteredItems = catInfo.id === 'all'
+      ? allEnrichedItems
+      : allEnrichedItems.filter(it => it.category_id === catInfo.id);
+
+    const itemsByTx = {};
+    filteredItems.forEach(it => {
+      if (!itemsByTx[it.transaction_id]) itemsByTx[it.transaction_id] = [];
+      itemsByTx[it.transaction_id].push(it);
+    });
+
+    const data = catInfo.id === 'all'
+      ? rawData
+      : rawData.filter(t => (itemsByTx[t.id] || []).length > 0);
+
+    if (!data.length) {
+      showToast(`Tidak ada transaksi kategori ${catInfo.name} untuk diexport`, 'warning');
       return;
     }
 
     const completed = data.filter(t => t.status === 'completed');
     const refunded = data.filter(t => t.status === 'refunded');
-    const totalOmset = completed.reduce((s, t) => s + t.total_amount, 0);
+    const completedIds = new Set(completed.map(t => t.id));
+
+    const totalOmset = catInfo.id === 'all'
+      ? completed.reduce((s, t) => s + t.total_amount, 0)
+      : filteredItems.filter(it => completedIds.has(it.transaction_id)).reduce((s, it) => s + it.subtotal, 0);
+    const totalQty = filteredItems.filter(it => completedIds.has(it.transaction_id)).reduce((s, it) => s + it.quantity, 0);
     const totalDiskon = completed.reduce((s, t) => s + t.discount, 0);
     const count = completed.length;
     const avg = count ? Math.round(totalOmset / count) : 0;
@@ -818,19 +926,9 @@ async function exportSalesXLS() {
     const qrisTotal = qrisTrans.reduce((s, t) => s + t.total_amount, 0);
     const refundTotal = refunded.reduce((s, t) => s + t.total_amount, 0);
 
-    // Ambil semua detail item untuk seluruh transaksi yang diexport
-    const allExportItems = await db.getTransactionItemsBatch(data.map(t => t.id));
-    const itemsByTx = {};
-    allExportItems.forEach(it => {
-      if (!itemsByTx[it.transaction_id]) itemsByTx[it.transaction_id] = [];
-      itemsByTx[it.transaction_id].push(it);
-    });
-
-    // Hitung estimasi laba dari item transaksi completed yang punya harga modal
-    const completedIds = new Set(completed.map(t => t.id));
     let estProfit = 0;
     let itemsWithCost = 0;
-    allExportItems.forEach(it => {
+    filteredItems.forEach(it => {
       if (completedIds.has(it.transaction_id) && it.cost_price !== null && it.cost_price !== undefined) {
         estProfit += (it.price - it.cost_price) * it.quantity;
         itemsWithCost++;
@@ -840,21 +938,24 @@ async function exportSalesXLS() {
     const periodeText = from && to ? `${from} s/d ${to}` : from ? `Dari ${from}` : to ? `Sampai ${to}` : 'Semua';
     const now = new Date().toLocaleString('id-ID');
     const storeSlug = STORE_INFO.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'konter-pos';
+    const catSlug = catInfo.id === 'all' ? 'semua' : catInfo.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
     const ws = XLSX.utils.aoa_to_sheet([]);
     XLSX.utils.sheet_add_aoa(ws, [
       [`LAPORAN PENJUALAN - ${STORE_INFO.name}`],
       [`Periode: ${periodeText}`],
+      [`Kategori: ${catInfo.name}`],
       [`Diexport: ${now}`],
       [],
       ['RINGKASAN'],
-      ['Total Omset', totalOmset],
+      [catInfo.id === 'all' ? 'Total Omset' : `Omset Kategori (${catInfo.name})`, totalOmset],
+      ['Total Qty Terjual', totalQty],
       ['Estimasi Laba (item bermodal)', itemsWithCost > 0 ? estProfit : 'Belum ada data modal'],
       ['Total Transaksi', count],
       ['Rata-rata per Transaksi', avg],
-      ['Total Diskon', totalDiskon],
-      ['Tunai', tunaiTrans.length + '/' + tunaiTotal],
-      ['QRIS', qrisTrans.length + '/' + qrisTotal],
+      ['Total Diskon (transaksi)', totalDiskon],
+      ['Tunai (total struk)', tunaiTrans.length + '/' + tunaiTotal],
+      ['QRIS (total struk)', qrisTrans.length + '/' + qrisTotal],
       ['Refund', refunded.length + '/' + refundTotal],
       [],
       ['DETAIL TRANSAKSI'],
@@ -863,8 +964,13 @@ async function exportSalesXLS() {
 
     ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 9 } }];
 
-    const headers = ['ID Transaksi', 'Daftar Item', 'Total', 'Diskon', 'Bayar', 'Kembali', 'Metode', 'Kasir', 'Status', 'Tanggal'];
-    XLSX.utils.sheet_add_aoa(ws, [headers], { origin: { r: 16, c: 0 } });
+    const headers = [
+      'ID Transaksi',
+      catInfo.id === 'all' ? 'Daftar Item' : `Item (${catInfo.name})`,
+      catInfo.id === 'all' ? 'Total' : `Subtotal ${catInfo.name}`,
+      'Diskon', 'Bayar', 'Kembali', 'Metode', 'Kasir', 'Status', 'Tanggal'
+    ];
+    XLSX.utils.sheet_add_aoa(ws, [headers], { origin: { r: 18, c: 0 } });
 
     const txById = {};
     data.forEach(t => { txById[t.id] = t; });
@@ -875,10 +981,13 @@ async function exportSalesXLS() {
         const notePart = it.note ? ` (${it.note})` : '';
         return `${it.product_name}${notePart} x${it.quantity}`;
       }).join(', ');
+      const rowAmount = catInfo.id === 'all'
+        ? t.total_amount
+        : txItems.reduce((s, it) => s + it.subtotal, 0);
       return [
         '#' + String(t.id).padStart(6, '0'),
         itemSummary || '-',
-        t.total_amount,
+        rowAmount,
         t.discount,
         t.paid_amount,
         t.change_amount,
@@ -888,16 +997,16 @@ async function exportSalesXLS() {
         new Date(t.created_at).toLocaleString('id-ID')
       ];
     });
-    XLSX.utils.sheet_add_aoa(ws, rows, { origin: { r: 17, c: 0 } });
+    XLSX.utils.sheet_add_aoa(ws, rows, { origin: { r: 19, c: 0 } });
 
     ws['!cols'] = [
-      { wch: 14 }, { wch: 42 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
+      { wch: 14 }, { wch: 42 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
       { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 22 }
     ];
 
     // Sheet 2: Detail Item Terjual (1 baris per item)
-    const itemHeaders = ['ID Transaksi', 'Tanggal', 'Status', 'Nama Produk', 'Catatan Tipe HP', 'Qty', 'Harga Jual', 'Harga Modal', 'Subtotal', 'Est. Laba', 'Kasir', 'Metode'];
-    const itemRows = allExportItems.map(it => {
+    const itemHeaders = ['ID Transaksi', 'Tanggal', 'Status', 'Kategori', 'Nama Produk', 'Catatan Tipe HP', 'Qty', 'Harga Jual', 'Harga Modal', 'Subtotal', 'Est. Laba', 'Kasir', 'Metode'];
+    const itemRows = filteredItems.map(it => {
       const t = txById[it.transaction_id] || {};
       const hasCost = it.cost_price !== null && it.cost_price !== undefined;
       const profit = (hasCost && t.status === 'completed') ? (it.price - it.cost_price) * it.quantity : '';
@@ -905,6 +1014,7 @@ async function exportSalesXLS() {
         '#' + String(it.transaction_id).padStart(6, '0'),
         t.created_at ? new Date(t.created_at).toLocaleString('id-ID') : '-',
         t.status || '-',
+        it.category_name || 'Tanpa Kategori',
         it.product_name,
         it.note || '',
         it.quantity,
@@ -918,14 +1028,39 @@ async function exportSalesXLS() {
     });
     const wsItems = XLSX.utils.aoa_to_sheet([itemHeaders, ...itemRows]);
     wsItems['!cols'] = [
-      { wch: 14 }, { wch: 22 }, { wch: 11 }, { wch: 30 }, { wch: 18 },
+      { wch: 14 }, { wch: 22 }, { wch: 11 }, { wch: 16 }, { wch: 30 }, { wch: 18 },
       { wch: 6 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 10 }
     ];
+
+    // Sheet 3: Rekap Per Kategori (hanya dari transaksi completed)
+    const allCompletedIds = new Set(rawData.filter(t => t.status === 'completed').map(t => t.id));
+    const rekapMap = {};
+    const rekapSource = catInfo.id === 'all' ? allEnrichedItems : filteredItems;
+    rekapSource.forEach(it => {
+      if (!allCompletedIds.has(it.transaction_id)) return;
+      const cName = it.category_name || 'Tanpa Kategori';
+      if (!rekapMap[cName]) rekapMap[cName] = { qty: 0, omset: 0, modal: 0, laba: 0, hasCost: false };
+      rekapMap[cName].qty += it.quantity;
+      rekapMap[cName].omset += it.subtotal;
+      if (it.cost_price !== null && it.cost_price !== undefined) {
+        rekapMap[cName].modal += it.cost_price * it.quantity;
+        rekapMap[cName].laba += (it.price - it.cost_price) * it.quantity;
+        rekapMap[cName].hasCost = true;
+      }
+    });
+    const rekapHeaders = ['Kategori', 'Total Qty Terjual', 'Total Omset', 'Total Modal (Tercatat)', 'Estimasi Laba'];
+    const rekapRows = Object.keys(rekapMap).sort().map(name => {
+      const r = rekapMap[name];
+      return [name, r.qty, r.omset, r.hasCost ? r.modal : '', r.hasCost ? r.laba : ''];
+    });
+    const wsRekap = XLSX.utils.aoa_to_sheet([rekapHeaders, ...rekapRows]);
+    wsRekap['!cols'] = [{ wch: 20 }, { wch: 18 }, { wch: 16 }, { wch: 22 }, { wch: 16 }];
 
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Penjualan');
     XLSX.utils.book_append_sheet(wb, wsItems, 'Detail Item');
-    await saveWorkbookXLSX(wb, `${storeSlug}-penjualan-${periodeText.replace(/[^a-zA-Z0-9]/g, '-')}.xlsx`);
+    XLSX.utils.book_append_sheet(wb, wsRekap, 'Rekap Kategori');
+    await saveWorkbookXLSX(wb, `${storeSlug}-penjualan-${catSlug}-${periodeText.replace(/[^a-zA-Z0-9]/g, '-')}.xlsx`);
   } catch (err) {
     showToast('Gagal export: ' + err.message, 'error');
   }

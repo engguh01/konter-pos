@@ -235,6 +235,12 @@
                 <input type="date" id="filterTo" class="form-control form-control-sm" onchange="applyDateFilter()">
               </div>
               <div class="col-12 col-sm-auto">
+                <label class="form-label small mb-1">Kategori</label>
+                <select id="transCategoryFilter" class="form-select form-select-sm" style="min-width:155px;" onchange="applyDateFilter()">
+                  <option value="all">Semua Kategori</option>
+                </select>
+              </div>
+              <div class="col-12 col-sm-auto">
                 <div class="d-flex flex-wrap gap-1 mt-1">
                   <button class="btn btn-sm btn-outline-primary" onclick="setPreset('today')">Hari Ini</button>
                   <button class="btn btn-sm btn-outline-primary" onclick="setPreset('week')">Minggu Ini</button>
