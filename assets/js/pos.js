@@ -1,0 +1,769 @@
+// NAGA ACC - POS Logic
+let products = [];
+let cart = [];
+let selectedPayment = 'tunai';
+let lastTransaction = null;
+let currentShift = null;
+
+// Mobile cart helpers
+function openMobileCart() {
+  if (window.innerWidth >= 768) return;
+  document.getElementById('posCart').classList.add('open');
+  document.querySelector('.cart-backdrop').classList.add('open');
+  document.querySelector('.cart-fab').classList.add('hidden');
+}
+
+function closeMobileCart() {
+  document.getElementById('posCart').classList.remove('open');
+  document.querySelector('.cart-backdrop').classList.remove('open');
+  document.querySelector('.cart-fab').classList.remove('hidden');
+}
+
+function updateFab() {
+  const count = cart.reduce((s, i) => s + i.quantity, 0);
+  const total = getTotal();
+  document.getElementById('fabCount').textContent = count;
+  document.getElementById('fabTotal').textContent = formatRupiah(total);
+  if (count === 0 && window.innerWidth < 768) closeMobileCart();
+}
+
+// Clock
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clockDisplay').textContent =
+    now.toLocaleString('id-ID', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+setInterval(updateClock, 30000);
+updateClock();
+
+function parseRupiah(str) {
+  return parseInt(String(str).replace(/[^0-9]/g, '')) || 0;
+}
+
+// Load products
+async function loadProducts(search = '') {
+  try {
+    const data = await db.getProducts(search);
+    products = data;
+    renderProducts(data);
+  } catch (err) {
+    console.error('Load products error:', err);
+    document.getElementById('productGrid').innerHTML =
+      '<div class="text-center text-danger py-5"><i class="bi bi-exclamation-triangle" style="font-size:2rem;"></i><p class="mt-2">Gagal memuat produk</p></div>';
+  }
+}
+
+function renderProducts(data) {
+  const grid = document.getElementById('productGrid');
+  if (!data.length) {
+    grid.innerHTML = '<div class="text-center text-muted py-5"><i class="bi bi-box-seam" style="font-size:2rem;"></i><p class="mt-2">Tidak ada produk</p></div>';
+    return;
+  }
+  grid.innerHTML = data.map(p => {
+    const stockClass = p.stock <= 0 ? 'out-of-stock' : p.stock <= 3 ? 'low-stock' : '';
+    return `
+      <div class="product-card ${stockClass}" onclick="addToCart(${p.id})">
+        <div class="product-name">${p.name}</div>
+        <div class="product-price">${formatRupiah(p.price)}</div>
+        <div class="product-stock">Stok: ${p.stock}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+// Search
+document.getElementById('searchProduct').addEventListener('input', function() {
+  loadProducts(this.value);
+});
+
+// Payment method toggle
+document.querySelectorAll('.payment-methods .btn').forEach(btn => {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('.payment-methods .btn').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
+    selectedPayment = this.dataset.method;
+    document.getElementById('tunaiSection').style.display = selectedPayment === 'tunai' ? 'block' : 'none';
+    if (selectedPayment === 'qris') {
+      document.getElementById('paidAmount').value = getTotal().toLocaleString('id-ID');
+    } else {
+      document.getElementById('paidAmount').value = '';
+    }
+    updateSummary();
+  });
+});
+
+document.getElementById('paidAmount').addEventListener('input', updateSummary);
+
+// Discount
+document.getElementById('discountInput').addEventListener('input', updateSummary);
+document.getElementById('discountType').addEventListener('change', updateSummary);
+
+// Cart functions
+function addToCart(productId) {
+  const product = products.find(p => p.id === productId);
+  if (!product || product.stock <= 0) return;
+
+  const existing = cart.find(item => item.product_id === productId);
+  if (existing) {
+    if (existing.quantity >= product.stock) return;
+    existing.quantity++;
+    existing.subtotal = existing.quantity * existing.price;
+  } else {
+    cart.push({
+      product_id: product.id,
+      product_name: product.name,
+      price: product.price,
+      quantity: 1,
+      subtotal: product.price
+    });
+  }
+  renderCart();
+  updateSummary();
+  if (window.innerWidth < 768) openMobileCart();
+  updateFab();
+}
+
+function renderCart() {
+  const container = document.getElementById('cartItems');
+  if (!cart.length) {
+    container.innerHTML = '<div class="text-center text-muted py-5"><i class="bi bi-cart-x" style="font-size:2rem;"></i><p class="mt-2">Belum ada item</p></div>';
+    return;
+  }
+  container.innerHTML = cart.map((item, idx) => `
+    <div class="cart-item">
+      <div class="item-name">${item.product_name}</div>
+      <div class="item-qty">
+        <button class="btn btn-outline-secondary qty-btn" onclick="changeQty(${idx}, -1)">-</button>
+        <span class="qty-value">${item.quantity}</span>
+        <button class="btn btn-outline-secondary qty-btn" onclick="changeQty(${idx}, 1)">+</button>
+      </div>
+      <div class="item-price">${formatRupiah(item.subtotal)}</div>
+      <div class="item-remove" onclick="removeFromCart(${idx})"><i class="bi bi-x-lg"></i></div>
+    </div>
+  `).join('');
+}
+
+function changeQty(idx, delta) {
+  const item = cart[idx];
+  const product = products.find(p => p.id === item.product_id);
+  if (!product) return;
+
+  const newQty = item.quantity + delta;
+  if (newQty <= 0) {
+    cart.splice(idx, 1);
+  } else if (newQty <= product.stock) {
+    item.quantity = newQty;
+    item.subtotal = newQty * item.price;
+  }
+  renderCart();
+  updateSummary();
+  updateFab();
+}
+
+function removeFromCart(idx) {
+  cart.splice(idx, 1);
+  renderCart();
+  updateSummary();
+  updateFab();
+}
+
+async function clearCart() {
+  if (!cart.length) return;
+  if (!(await showConfirm('Kosongkan keranjang?'))) return;
+  cart = [];
+  renderCart();
+  updateSummary();
+  updateFab();
+  closeMobileCart();
+}
+
+function getSubtotal() {
+  return cart.reduce((sum, item) => sum + item.subtotal, 0);
+}
+
+function getDiscount() {
+  const val = parseInt(document.getElementById('discountInput').value) || 0;
+  const type = document.getElementById('discountType').value;
+  if (type === 'percent') {
+    return Math.min(val, 100);
+  }
+  return val;
+}
+
+function getDiscountAmount() {
+  const subtotal = getSubtotal();
+  const val = parseInt(document.getElementById('discountInput').value) || 0;
+  const type = document.getElementById('discountType').value;
+  if (type === 'percent') {
+    return Math.round(subtotal * Math.min(val, 100) / 100);
+  }
+  return Math.min(val, subtotal);
+}
+
+function getTotal() {
+  return Math.max(0, getSubtotal() - getDiscountAmount());
+}
+
+function getPaidAmount() {
+  return rupiahValue('paidAmount');
+}
+
+function updateSummary() {
+  const subtotal = getSubtotal();
+  const discAmount = getDiscountAmount();
+  const total = getTotal();
+  const paid = getPaidAmount();
+  const change = Math.max(0, paid - total);
+
+  document.getElementById('cartSubtotal').textContent = formatRupiah(subtotal);
+  document.getElementById('cartDiscountDisplay').textContent = formatRupiah(discAmount);
+  document.getElementById('cartTotal').textContent = formatRupiah(total);
+  document.getElementById('changeAmount').textContent = formatRupiah(change);
+
+  if (selectedPayment === 'qris') {
+    document.getElementById('paidAmount').value = total.toLocaleString('id-ID');
+  }
+
+  updateFab();
+}
+
+// Process payment
+async function processPayment() {
+  if (!currentShift) {
+    showToast('Toko belum dibuka. Buka toko terlebih dahulu.', 'warning');
+    return;
+  }
+
+  if (isFromPreviousDay(currentShift.opened_at)) {
+    showToast('Shift sebelumnya belum ditutup. Tutup toko terlebih dahulu.', 'warning');
+    return;
+  }
+
+  if (!cart.length) {
+    showToast('Keranjang masih kosong', 'warning');
+    return;
+  }
+
+  const total = getTotal();
+  const discount = getDiscountAmount();
+  let paid = selectedPayment === 'qris' ? total : getPaidAmount();
+  const change = Math.max(0, paid - total);
+
+  if (selectedPayment === 'tunai' && paid < total) {
+    showToast('Jumlah pembayaran kurang', 'error');
+    return;
+  }
+
+  const bayarBtn = document.querySelector('.pos-cart-footer .btn-primary');
+  bayarBtn.disabled = true;
+  bayarBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Memproses...';
+
+  const txData = {
+    totalAmount: total,
+    discount,
+    paymentMethod: selectedPayment,
+    paidAmount: paid,
+    changeAmount: change,
+    items: cart.map(item => ({
+      product_id: item.product_id,
+      product_name: item.product_name,
+      price: item.price,
+      quantity: item.quantity,
+      subtotal: item.subtotal
+    })),
+    shiftId: currentShift.id,
+    cashierUsername: getCurrentUser() || 'kasir'
+  };
+
+  try {
+    const transaction = await db.createTransaction(txData);
+
+    lastTransaction = { transaction, items: [...cart] };
+    cart = [];
+    renderCart();
+    updateSummary();
+    updateFab();
+    document.getElementById('discountInput').value = '0';
+    closeMobileCart();
+
+    document.getElementById('successInfo').textContent =
+      `Total: ${formatRupiah(total)} | Bayar: ${formatRupiah(paid)} | Kembali: ${formatRupiah(change)}`;
+
+    const modal = new bootstrap.Modal(document.getElementById('successModal'));
+    modal.show();
+    loadProducts();
+  } catch (err) {
+    console.error('Payment error:', err);
+    showToast('Gagal memproses pembayaran', 'error');
+  } finally {
+    bayarBtn.disabled = false;
+    bayarBtn.innerHTML = '<i class="bi bi-check-lg"></i> BAYAR';
+  }
+}
+
+function printLastReceipt() {
+  if (lastTransaction) {
+    printReceipt(lastTransaction.transaction, lastTransaction.items);
+  }
+}
+
+async function downloadLastReceipt() {
+  if (lastTransaction) {
+    await downloadReceipt(lastTransaction.transaction, lastTransaction.items);
+  }
+}
+
+// History / reprint
+let posHistoryData = [];
+
+async function showHistory() {
+  try {
+    if (!currentShift) {
+      document.getElementById('historyList').innerHTML = '<div class="text-center text-muted py-5"><i class="bi bi-lock" style="font-size:2rem;"></i><p class="mt-2">Belum ada shift aktif</p></div>';
+      new bootstrap.Modal(document.getElementById('historyModal')).show();
+      return;
+    }
+    posHistoryData = await db.getShiftTransactions(currentShift.id, 100);
+    document.getElementById('historySearch').value = '';
+    renderHistory(posHistoryData);
+    new bootstrap.Modal(document.getElementById('historyModal')).show();
+  } catch (err) {
+    showToast('Gagal memuat riwayat: ' + err.message, 'error');
+  }
+}
+
+function renderHistory(data) {
+  const list = document.getElementById('historyList');
+  const search = document.getElementById('historySearch').value.trim();
+  if (!data.length) {
+    list.innerHTML = `<div class="text-center text-muted py-5"><i class="bi bi-inbox" style="font-size:2rem;"></i><p class="mt-2">${search ? 'Transaksi tidak ditemukan' : 'Belum ada transaksi di shift ini'}</p></div>`;
+  } else {
+    list.innerHTML = data.map(t => {
+      const items = t.transaction_items || [];
+      const names = items.map(i => i.product_name).filter(Boolean);
+      const productLabel = names.length > 3
+        ? names.slice(0, 3).join(', ') + ` +${names.length - 3} lainnya`
+        : names.join(', ') || '(tanpa item)';
+      return `
+      <div class="list-group-item d-flex justify-content-between align-items-center py-3">
+        <div>
+          <div class="fw-bold text-primary">${productLabel}</div>
+          <small class="text-muted">${new Date(t.created_at).toLocaleString('id-ID', {day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'})}</small>
+          <div class="mt-1"><span class="badge bg-${t.payment_method === 'tunai' ? 'info' : 'dark'}">${t.payment_method.toUpperCase()}</span></div>
+        </div>
+        <div class="text-end">
+          <div class="fw-bold fs-5">${formatRupiah(t.total_amount)}</div>
+          <button class="btn btn-sm btn-outline-info mt-1" onclick="posViewTransaction(${t.id})">
+            <i class="bi bi-eye"></i> Lihat
+          </button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+}
+
+function filterHistory() {
+  const search = document.getElementById('historySearch').value.trim().toLowerCase();
+  if (!search) {
+    renderHistory(posHistoryData);
+    return;
+  }
+  const filtered = posHistoryData.filter(t => {
+    const items = t.transaction_items || [];
+    const names = items.map(i => i.product_name).filter(Boolean);
+    const fields = [
+      names.join(' '),
+      formatRupiah(t.total_amount),
+      t.payment_method || '',
+      new Date(t.created_at).toLocaleString('id-ID')
+    ];
+    return fields.some(f => f.toLowerCase().includes(search));
+  });
+  renderHistory(filtered);
+}
+
+async function posViewTransaction(id) {
+  try {
+    const trans = await db.getTransaction(id);
+    const items = await db.getTransactionItems(id);
+
+    const subtotal = items.reduce((s, i) => s + i.subtotal, 0);
+    let html = `
+      <p><strong>ID:</strong> #${String(trans.id).padStart(6, '0')}</p>
+      <p><strong>Tanggal:</strong> ${new Date(trans.created_at).toLocaleString('id-ID')}</p>
+      <p><strong>Kasir:</strong> ${trans.cashier_username || '-'}</p>
+      <p><strong>Status:</strong> <span class="badge bg-${trans.status === 'completed' ? 'success' : 'secondary'}">${trans.status === 'completed' ? 'Selesai' : 'Refund'}</span></p>
+      <hr>
+      <table class="table table-sm">
+        <thead><tr><th>Produk</th><th>Qty</th><th>Harga</th><th>Subtotal</th></tr></thead>
+        <tbody>
+          ${items.map(item => `
+            <tr>
+              <td>${item.product_name}</td>
+              <td>${item.quantity}</td>
+              <td>${formatRupiah(item.price)}</td>
+              <td>${formatRupiah(item.subtotal)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      <hr>
+      <p><strong>Subtotal:</strong> ${formatRupiah(subtotal)}</p>
+      <p><strong>Diskon:</strong> ${formatRupiah(trans.discount)}</p>
+      <p><strong>Total:</strong> ${formatRupiah(trans.total_amount)}</p>
+      <p><strong>Bayar (${trans.payment_method.toUpperCase()}):</strong> ${formatRupiah(trans.paid_amount)}</p>
+      <p><strong>Kembali:</strong> ${formatRupiah(trans.change_amount)}</p>
+      <hr>
+      <div class="d-flex gap-2">
+        <button class="btn btn-sm btn-primary" onclick="printReceiptFromDetail(${trans.id})">
+          <i class="bi bi-printer"></i> Cetak
+        </button>
+        <button class="btn btn-sm btn-outline-primary" onclick="downloadReceiptById(${trans.id})">
+          <i class="bi bi-download"></i> Download
+        </button>
+      </div>
+    `;
+
+    document.getElementById('posTransactionDetail').innerHTML = html;
+    new bootstrap.Modal(document.getElementById('posTransactionModal')).show();
+  } catch (err) {
+    showToast('Gagal memuat detail transaksi', 'error');
+  }
+}
+
+// === SHIFT FUNCTIONS ===
+function updateShiftUI() {
+  const badge = document.getElementById('shiftStatus');
+  const btnBuka = document.getElementById('btnBukaToko');
+  const btnTutup = document.getElementById('btnTutupToko');
+  const bayarBtn = document.querySelector('.pos-cart-footer .btn-primary');
+
+  if (currentShift) {
+    const opened = new Date(currentShift.opened_at).toLocaleString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    if (isFromPreviousDay(currentShift.opened_at)) {
+      badge.innerHTML = `<span class="badge bg-warning text-dark"><i class="bi bi-exclamation-triangle"></i> SHIFT LAMA (${opened})</span>`;
+      btnBuka.classList.add('d-none');
+      btnTutup.classList.remove('d-none');
+      bayarBtn.disabled = true;
+    } else {
+      badge.innerHTML = `<span class="badge bg-success"><i class="bi bi-unlock"></i> BUKA (${opened})</span>`;
+      btnBuka.classList.add('d-none');
+      btnTutup.classList.remove('d-none');
+      bayarBtn.disabled = false;
+    }
+  } else {
+    badge.innerHTML = `<span class="badge bg-danger"><i class="bi bi-lock"></i> TUTUP</span>`;
+    btnBuka.classList.remove('d-none');
+    btnTutup.classList.add('d-none');
+    bayarBtn.disabled = true;
+  }
+}
+
+function showShiftClosedUI() {
+  const grid = document.getElementById('productGrid');
+  grid.innerHTML = `
+    <div class="shift-closed-ui text-center py-5">
+      <i class="bi bi-shop" style="font-size:4rem;color:var(--primary);opacity:0.5;"></i>
+      <h4 class="mt-3 fw-bold">Toko Belum Dibuka</h4>
+      <p class="text-muted">Klik "Buka Toko" untuk memulai shift</p>
+      <button class="btn btn-success mt-2" onclick="showOpenShiftModal()">
+        Buka Toko Sekarang
+      </button>
+    </div>`;
+}
+
+function isFromPreviousDay(dateStr) {
+  const opened = new Date(dateStr);
+  const today = new Date();
+  return opened.toDateString() !== today.toDateString();
+}
+
+function showOldShiftWarning() {
+  const grid = document.getElementById('productGrid');
+  const openedDate = new Date(currentShift.opened_at).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const openedTime = new Date(currentShift.opened_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  grid.innerHTML = `
+    <div class="shift-closed-ui text-center py-5">
+      <i class="bi bi-exclamation-triangle-fill" style="font-size:4rem;color:#f5ce0f;opacity:0.85;"></i>
+      <h5 class="mt-3 fw-bold">Shift Sebelumnya Masih Terbuka</h5>
+      <p class="text-muted small mt-2">Shift tanggal <strong>${openedDate}</strong> pukul ${openedTime} belum ditutup.<br>Tutup toko terlebih dahulu sebelum memulai shift baru.</p>
+      <button class="btn btn-warning mt-2 fw-bold" onclick="showCloseShiftModal()">
+        <i class="bi bi-lock-fill"></i> Tutup Toko Sekarang
+      </button>
+    </div>`;
+}
+
+async function initShift() {
+  try {
+    currentShift = await db.getCurrentShift();
+    updateShiftUI();
+    if (!currentShift) {
+      showShiftClosedUI();
+    } else if (isFromPreviousDay(currentShift.opened_at)) {
+      showOldShiftWarning();
+    } else {
+      loadProducts();
+    }
+  } catch (err) {
+    console.error('Shift init error:', err);
+    showShiftClosedUI();
+  }
+}
+
+function showOpenShiftModal() {
+  document.getElementById('openingCash').value = 0;
+  new bootstrap.Modal(document.getElementById('openShiftModal')).show();
+}
+
+async function openShift() {
+  const openingCash = rupiahValue('openingCash');
+  const openedBy = getCurrentUser() || 'kasir';
+
+  const btn = document.querySelector('#openShiftModal .btn-success');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Membuka...';
+
+  try {
+    currentShift = await db.openShift(openingCash, openedBy);
+    bootstrap.Modal.getInstance(document.getElementById('openShiftModal')).hide();
+    updateShiftUI();
+    loadProducts();
+  } catch (err) {
+    showToast('Gagal buka toko: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-unlock"></i> Buka Toko';
+  }
+}
+
+function formatRupiahShort(val) {
+  if (val >= 1000000) return 'Rp' + (val / 1000000).toFixed(1) + 'jt';
+  if (val >= 1000) return 'Rp' + (val / 1000).toFixed(0) + 'rb';
+  return 'Rp' + val;
+}
+
+async function showCloseShiftModal() {
+  if (!currentShift) return;
+
+  const btn = document.querySelector('[onclick="showCloseShiftModal()"]');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+  try {
+    const sales = await db.getShiftSales(currentShift.id);
+    const expectedCash = currentShift.opening_cash + sales.total_tunai;
+
+    document.getElementById('shiftSummary').innerHTML = `
+      <div class="card shift-summary-card mb-3">
+        <div class="card-body p-3">
+          <div class="row g-2 small">
+            <div class="col-6"><span class="text-muted">Waktu Buka</span></div>
+            <div class="col-6 text-end">${new Date(currentShift.opened_at).toLocaleString('id-ID', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' })}</div>
+            <div class="col-12"><hr class="my-1"></div>
+            <div class="col-6"><span class="text-muted">Total Transaksi</span></div>
+            <div class="col-6 text-end fw-bold">${sales.count}</div>
+            <div class="col-6"><span class="text-muted">Total Penjualan</span></div>
+            <div class="col-6 text-end fw-bold">${formatRupiah(sales.total)}</div>
+            <div class="col-6"><span class="text-muted">Tunai</span></div>
+            <div class="col-6 text-end">${formatRupiah(sales.total_tunai)}</div>
+            <div class="col-6"><span class="text-muted">QRIS</span></div>
+            <div class="col-6 text-end">${formatRupiah(sales.total_qris)}</div>
+            <div class="col-12"><hr class="my-1"></div>
+            <div class="col-6"><span class="text-muted">Uang Awal</span></div>
+            <div class="col-6 text-end">${formatRupiah(currentShift.opening_cash)}</div>
+            <div class="col-6"><span class="fw-semibold">Uang Diharapkan</span></div>
+            <div class="col-6 text-end fw-bold">${formatRupiah(expectedCash)}</div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('shiftSummary').dataset.expectedCash = expectedCash;
+    document.getElementById('shiftSummary').dataset.salesTotal = sales.total;
+    document.getElementById('closingCash').value = '';
+    document.getElementById('closeNotes').value = '';
+    document.getElementById('differenceDisplay').classList.add('d-none');
+    document.getElementById('differenceDisplay').textContent = '';
+
+    new bootstrap.Modal(document.getElementById('closeShiftModal')).show();
+  } catch (err) {
+    showToast('Gagal memuat ringkasan shift: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-lock"></i> <span class="d-none d-md-inline">Tutup Toko</span>';
+  }
+}
+
+function updateDifference() {
+  const closingCash = rupiahValue('closingCash');
+  const expectedCash = parseInt(document.getElementById('shiftSummary').dataset.expectedCash) || 0;
+  const diff = closingCash - expectedCash;
+  const el = document.getElementById('differenceDisplay');
+  el.classList.remove('d-none', 'alert-success', 'alert-danger', 'alert-warning');
+
+  if (document.getElementById('closingCash').value === '') {
+    el.classList.add('d-none');
+    return;
+  }
+
+  let label = 'Selisih: ';
+  if (diff === 0) {
+    el.classList.add('alert-success');
+    el.textContent = label + 'Rp0 (PAS)';
+  } else if (diff > 0) {
+    el.classList.add('alert-warning');
+    el.textContent = label + formatRupiah(diff) + ' (LEBIH)';
+  } else {
+    el.classList.add('alert-danger');
+    el.textContent = label + formatRupiah(diff) + ' (KURANG)';
+  }
+}
+
+async function closeShift() {
+  const rawVal = document.getElementById('closingCash').value.replace(/\D/g, '');
+  if (!rawVal) {
+    showToast('Masukkan jumlah uang akhir di laci', 'warning');
+    return;
+  }
+  const closingCash = parseInt(rawVal) || 0;
+  const notes = document.getElementById('closeNotes').value.trim();
+
+  const btn = document.querySelector('#closeShiftModal .btn-warning');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Menutup...';
+
+  try {
+    const closedBy = getCurrentUser() || 'kasir';
+    const shiftId = currentShift.id;
+    await db.closeShift(shiftId, closingCash, closedBy, notes);
+    bootstrap.Modal.getInstance(document.getElementById('closeShiftModal')).hide();
+
+    const total = parseInt(document.getElementById('shiftSummary').dataset.salesTotal) || 0;
+    document.getElementById('closeSuccessInfo').innerHTML = `
+      <p class="mb-1">Shift telah ditutup</p>
+      <p class="mb-0 fw-bold fs-5" style="color:var(--primary);">${formatRupiah(total)}</p>
+    `;
+
+    currentShift = null;
+    updateShiftUI();
+    showShiftClosedUI();
+
+    new bootstrap.Modal(document.getElementById('closeSuccessModal')).show();
+
+    prepareBackup(shiftId, closingCash, notes, closedBy);
+
+  } catch (err) {
+    showToast('Gagal tutup toko: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-lock"></i> Tutup Toko';
+  }
+}
+
+var _backupData = null;
+
+async function prepareBackup(shiftId, closingCash, notes, closedBy) {
+  try {
+    async function fetchShiftData() {
+      var allShifts = await db.getShifts(50);
+      for (var i = 0; i < allShifts.length; i++) {
+        if (allShifts[i].id === shiftId) return allShifts[i];
+      }
+      return null;
+    }
+
+    const [transactions, products] = await Promise.all([
+      db.getShiftTransactions(shiftId, 5000),
+      db.getProducts()
+    ]);
+
+    var shiftData = await fetchShiftData();
+    if (!shiftData) shiftData = { opening_cash: 0 };
+
+    _backupData = {
+      shiftId: shiftId,
+      closingCash: closingCash,
+      notes: notes,
+      closedBy: closedBy,
+      shiftData: shiftData,
+      transactions: transactions,
+      products: products
+    };
+  } catch (e) {
+    console.error('Backup data prepare error:', e);
+    _backupData = null;
+  }
+}
+
+function downloadBackup() {
+  var d = _backupData;
+  if (!d) { showToast('Data backup belum siap', 'warning'); return; }
+
+  var completed = d.transactions.filter(function (t) { return t.status === 'completed'; });
+  var tunaiTotal = 0, qrisTotal = 0;
+  completed.forEach(function (t) {
+    if (t.payment_method === 'tunai') tunaiTotal += t.total_amount;
+    else qrisTotal += t.total_amount;
+  });
+
+  var now = new Date().toLocaleString('id-ID');
+  var dateStr = new Date().toISOString().slice(0, 10);
+
+  // Sheet 1 — Ringkasan Shift
+  var ws1 = XLSX.utils.aoa_to_sheet([]);
+  XLSX.utils.sheet_add_aoa(ws1, [
+    ['BACKUP SHIFT — NAGA ACC POS'],
+    ['Tanggal Tutup', now],
+    ['Kasir', d.closedBy],
+    [],
+    ['RINGKASAN SHIFT'],
+    ['Uang Awal', d.shiftData.opening_cash],
+    ['Uang Akhir', d.closingCash],
+    ['Selisih', d.closingCash - (d.shiftData.opening_cash + tunaiTotal)],
+    ['Catatan', d.notes],
+    [],
+    ['PENJUALAN'],
+    ['Total Transaksi', completed.length],
+    ['Total Omset', completed.reduce(function (s, t) { return s + t.total_amount; }, 0)],
+    ['Tunai', tunaiTotal],
+    ['QRIS', qrisTotal],
+    ['Diskon Total', completed.reduce(function (s, t) { return s + t.discount; }, 0)],
+  ], { origin: 'A1' });
+  ws1['!cols'] = [{ wch: 18 }, { wch: 20 }];
+
+  // Sheet 2 — Transaksi
+  var ws2 = XLSX.utils.aoa_to_sheet([['ID', 'Total', 'Diskon', 'Bayar', 'Kembali', 'Metode', 'Kasir', 'Status', 'Tanggal']]);
+  var txRows = d.transactions.map(function (t) {
+    return ['#' + String(t.id).padStart(6, '0'), t.total_amount, t.discount, t.paid_amount, t.change_amount,
+      t.payment_method.toUpperCase(), t.cashier_username || '-', t.status, t.created_at];
+  });
+  XLSX.utils.sheet_add_aoa(ws2, txRows, { origin: 'A2' });
+  ws2['!cols'] = [{ wch: 10 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 8 }, { wch: 12 }, { wch: 10 }, { wch: 22 }];
+
+  // Sheet 3 — Stok
+  var ws3 = XLSX.utils.aoa_to_sheet([['Nama Produk', 'Harga', 'Stok']]);
+  var stkRows = d.products.map(function (p) { return [p.name, p.price, p.stock]; });
+  XLSX.utils.sheet_add_aoa(ws3, stkRows, { origin: 'A2' });
+  ws3['!cols'] = [{ wch: 30 }, { wch: 12 }, { wch: 8 }];
+
+  var wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws1, 'Ringkasan');
+  XLSX.utils.book_append_sheet(wb, ws2, 'Transaksi');
+  XLSX.utils.book_append_sheet(wb, ws3, 'Stok');
+  XLSX.writeFile(wb, 'naga-acc-backup-' + dateStr + '.xlsx');
+}
+
+// Init
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!checkKasirAuth()) return;
+  setupRupiahInputs();
+  document.getElementById('userDisplay').textContent = 'Kasir: ' + getCurrentUser();
+  document.getElementById('versionDisplay').textContent = APP_VERSION;
+  try {
+    await db.init();
+    await initShift();
+  } catch (err) {
+    console.error('Init error:', err);
+    showShiftClosedUI();
+  }
+});

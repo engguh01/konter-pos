@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NAGA ACC - POS Kasir</title>
+  <meta name="description" content="NAGA ACC - Sistem POS Kasir Modern untuk manajemen penjualan dan inventori">
+  <link rel="icon" type="image/svg+xml" href="/icons/logo.svg">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#181e4c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link href="assets/css/bootstrap.min.css" rel="stylesheet">
+  <link href="assets/css/bootstrap-icons.css" rel="stylesheet">
+  <link href="assets/css/fonts.css" rel="stylesheet">
+  <link href="assets/css/style.css" rel="stylesheet">
+</head>
+<body>
+  <div class="login-page">
+    <div class="login-card">
+      <div class="login-logo">NAGA ACC</div>
+      <div class="login-sub">Sistem POS Kasir</div>
+
+      <ul class="nav nav-pills nav-fill mb-3" id="loginTab" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabKasir" type="button">
+            <i class="bi bi-cart3"></i> Kasir
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabAdmin" type="button">
+            <i class="bi bi-shield-lock"></i> Admin
+          </button>
+        </li>
+      </ul>
+
+      <div class="tab-content">
+        <!-- Tab Kasir -->
+        <div class="tab-pane fade show active" id="tabKasir">
+          <div class="mb-3">
+            <input type="text" id="kasirUsername" class="form-control" placeholder="Username Kasir" autocomplete="off">
+          </div>
+          <div class="mb-3">
+            <input type="password" id="kasirPassword" class="form-control" placeholder="Password" autocomplete="off">
+          </div>
+          <div id="kasirError" class="text-danger small mb-2 d-none">Username atau password salah</div>
+          <button onclick="handleKasirLogin()" class="btn btn-primary login-btn w-100">
+            <i class="bi bi-cart3"></i> Masuk POS Kasir
+          </button>
+        </div>
+
+        <!-- Tab Admin -->
+        <div class="tab-pane fade" id="tabAdmin">
+          <div class="mb-3">
+            <input type="text" id="adminUsername" class="form-control" placeholder="Username Admin" autocomplete="off">
+          </div>
+          <div class="mb-3">
+            <input type="password" id="adminPassword" class="form-control" placeholder="Password" autocomplete="off">
+          </div>
+          <div id="adminError" class="text-danger small mb-2 d-none">Username atau password salah</div>
+          <button onclick="handleAdminLogin()" class="btn btn-secondary login-btn w-100">
+            <i class="bi bi-shield-lock"></i> Masuk Admin
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/db-local.js"></script>
+  <script src="assets/js/bootstrap.bundle.min.js"></script>
+  <script src="assets/js/toast.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script>
+    async function handleKasirLogin() {
+      const btn = document.querySelector('#tabKasir button');
+      document.getElementById('kasirError').classList.add('d-none');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Masuk...';
+      const username = document.getElementById('kasirUsername').value.trim();
+      const password = document.getElementById('kasirPassword').value.trim();
+      const success = await loginKasir(username, password);
+      if (success) {
+        window.location.href = '/pos.html';
+      } else {
+        document.getElementById('kasirError').classList.remove('d-none');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-cart3"></i> Masuk POS Kasir';
+      }
+    }
+
+    async function handleAdminLogin() {
+      const btn = document.querySelector('#tabAdmin button');
+      document.getElementById('adminError').classList.add('d-none');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Masuk...';
+      const username = document.getElementById('adminUsername').value.trim();
+      const password = document.getElementById('adminPassword').value.trim();
+      const success = await loginAdmin(username, password);
+      if (success) {
+        window.location.href = '/admin.html';
+      } else {
+        document.getElementById('adminError').classList.remove('d-none');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-shield-lock"></i> Masuk Admin';
+      }
+    }
+
+    document.getElementById('kasirUsername').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') document.getElementById('kasirPassword').focus();
+    });
+    document.getElementById('kasirPassword').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') handleKasirLogin();
+    });
+    document.getElementById('adminUsername').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') document.getElementById('adminPassword').focus();
+    });
+    document.getElementById('adminPassword').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') handleAdminLogin();
+    });
+  </script>
+</body>
+</html>

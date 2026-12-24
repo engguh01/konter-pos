@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NAGA ACC - Admin Panel</title>
+  <link rel="icon" type="image/svg+xml" href="/icons/logo.svg">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#181e4c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link href="assets/css/bootstrap.min.css" rel="stylesheet">
+  <link href="assets/css/bootstrap-icons.css" rel="stylesheet">
+  <link href="assets/css/fonts.css" rel="stylesheet">
+  <link href="assets/css/style.css" rel="stylesheet">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#181e4c">
+</head>
+<body>
+  <div class="admin-wrapper">
+    <!-- Sidebar Desktop -->
+    <div class="admin-sidebar d-none d-md-flex">
+      <div class="sidebar-brand">NAGA ACC</div>
+      <nav class="nav flex-column mt-2">
+        <a class="nav-link active" data-page="dashboard" href="#">
+          <i class="bi bi-speedometer2"></i> Dashboard
+        </a>
+        <a class="nav-link" data-page="products" href="#">
+          <i class="bi bi-box-seam"></i> Produk
+        </a>
+        <a class="nav-link" data-page="transactions" href="#">
+          <i class="bi bi-receipt"></i> Transaksi
+        </a>
+        <a class="nav-link" data-page="import" href="#">
+          <i class="bi bi-upload"></i> Impor CSV
+        </a>
+        <a class="nav-link" data-page="shifts" href="#">
+          <i class="bi bi-clock-history"></i> Shift
+        </a>
+        <a class="nav-link" data-page="users" href="#">
+          <i class="bi bi-people-fill"></i> Pengguna
+        </a>
+        <hr class="mx-3 my-2" style="border-color:rgba(255,255,255,0.15);">
+        <a class="nav-link" href="/pos.html">
+          <i class="bi bi-cart3"></i> POS Kasir
+        </a>
+        <a class="nav-link" href="#" onclick="logoutAdmin()">
+          <i class="bi bi-box-arrow-left"></i> Keluar
+        </a>
+      </nav>
+    </div>
+
+    <!-- Mobile Top Bar -->
+    <div class="admin-mobile-top d-md-none">
+      <button class="hamburger-btn" onclick="toggleMobileSidebar()">
+        <i class="bi bi-list" style="font-size:1.5rem;"></i>
+      </button>
+      <span class="fw-bold text-secondary" style="font-size:1.1rem;">NAGA ACC</span>
+      <button class="btn btn-sm text-white-50" onclick="logoutAdmin()">
+        <i class="bi bi-box-arrow-right" style="font-size:1.1rem;"></i>
+      </button>
+    </div>
+
+    <!-- Mobile Sidebar (Offcanvas) -->
+    <div class="offcanvas offcanvas-start d-md-none" tabindex="-1" id="mobileSidebar">
+      <div class="offcanvas-header">
+        <span class="sidebar-brand" style="display:block;padding:0;border:none;">NAGA ACC</span>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+      </div>
+      <div class="offcanvas-body p-0">
+        <nav class="nav flex-column">
+          <a class="nav-link active" data-page="dashboard" href="#" onclick="closeMobileSidebar()">
+            <i class="bi bi-speedometer2"></i> Dashboard
+          </a>
+          <a class="nav-link" data-page="products" href="#" onclick="closeMobileSidebar()">
+            <i class="bi bi-box-seam"></i> Produk
+          </a>
+          <a class="nav-link" data-page="transactions" href="#" onclick="closeMobileSidebar()">
+            <i class="bi bi-receipt"></i> Transaksi
+          </a>
+          <a class="nav-link" data-page="import" href="#" onclick="closeMobileSidebar()">
+            <i class="bi bi-upload"></i> Impor CSV
+          </a>
+          <a class="nav-link" data-page="shifts" href="#" onclick="closeMobileSidebar()">
+            <i class="bi bi-clock-history"></i> Shift
+          </a>
+          <a class="nav-link" data-page="users" href="#" onclick="closeMobileSidebar()">
+            <i class="bi bi-people-fill"></i> Pengguna
+          </a>
+          <hr class="mx-3 my-2" style="border-color:rgba(255,255,255,0.15);">
+          <a class="nav-link" href="/pos.html">
+            <i class="bi bi-cart3"></i> POS Kasir
+          </a>
+          <a class="nav-link" href="#" onclick="logoutAdmin(); closeMobileSidebar();">
+            <i class="bi bi-box-arrow-left"></i> Keluar
+          </a>
+        </nav>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="admin-content">
+      <!-- Dashboard Page -->
+      <div id="page-dashboard" class="admin-page">
+        <h4 class="page-title"><i class="bi bi-speedometer2"></i> Dashboard</h4>
+        <div class="row g-3 mb-4" id="statCards">
+          <div class="col-6 col-md-3">
+            <div class="stat-card" style="background:linear-gradient(135deg,#181e4c,#2a3270);">
+              <div class="stat-label">Penjualan Hari Ini</div>
+              <div class="stat-value" id="statTodaySales">Rp0</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="stat-card" style="background:linear-gradient(135deg,#198754,#157347);">
+              <div class="stat-label">Transaksi Hari Ini</div>
+              <div class="stat-value" id="statTodayCount">0</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="stat-card" style="background:linear-gradient(135deg,#0dcaf0,#0ab1d4);">
+              <div class="stat-label">Total Produk</div>
+              <div class="stat-value" id="statTotalProducts">0</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="stat-card" style="background:linear-gradient(135deg,#dc3545,#bb2d3b);">
+              <div class="stat-label">Stok Menipis</div>
+              <div class="stat-value" id="statLowStock">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+          <div class="col-md-8">
+            <div class="card card-naga">
+              <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Grafik Penjualan</span>
+                <div class="btn-group btn-group-sm">
+                  <button class="btn btn-outline-primary active" data-range="week" onclick="loadChart('week')">Minggu</button>
+                  <button class="btn btn-outline-primary" data-range="month" onclick="loadChart('month')">Bulan</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="chart-container">
+                  <canvas id="salesChart"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card card-naga">
+              <div class="card-header">Transaksi Terbaru</div>
+              <div class="card-body p-0">
+                <div class="table-responsive">
+                  <table class="table table-sm mb-0" id="recentTransactionsTable">
+                    <thead><tr><th>#</th><th>Total</th><th>Status</th></tr></thead>
+                    <tbody id="recentTransactionsBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Products Page -->
+      <div id="page-products" class="admin-page" style="display:none;">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+          <h4 class="page-title mb-0"><i class="bi bi-box-seam"></i> Produk</h4>
+          <div class="d-flex gap-2">
+            <button class="btn btn-outline-primary" onclick="exportStokXLS()">
+              <i class="bi bi-file-earmark-excel"></i> Ekspor Stok
+            </button>
+            <button class="btn btn-primary" onclick="showAddProductModal()">
+              <i class="bi bi-plus-lg"></i> Tambah Produk
+            </button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-body p-0">
+            <div class="d-flex align-items-center p-2 ps-3">
+              <input type="text" id="prodSearch" class="form-control form-control-sm" style="max-width:220px;" placeholder="Cari..." oninput="renderProductsTable()">
+              <span class="ms-auto small text-muted" id="prodPaginationInfo"></span>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-naga mb-0 sortable" id="productsTable">
+                <thead>
+                  <tr><th data-sort="id">ID</th><th data-sort="name">Nama Produk</th><th data-sort="price">Harga</th><th data-sort="stock">Stok</th><th data-sort="updated_at">Update</th><th>Aksi</th></tr>
+                </thead>
+                <tbody id="productsBody"></tbody>
+              </table>
+            </div>
+            <div class="d-flex justify-content-between align-items-center p-2 border-top" id="prodPaginationBottom">
+              <span class="small text-muted" id="prodSummary"></span>
+              <div class="btn-group btn-group-sm" id="prodPaginationBtns"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Transactions Page -->
+      <div id="page-transactions" class="admin-page" style="display:none;">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+          <h4 class="page-title mb-0"><i class="bi bi-receipt"></i> Transaksi</h4>
+        </div>
+
+        <!-- Date Filter -->
+        <div class="card mb-3">
+          <div class="card-body py-2">
+            <div class="row g-2 align-items-end">
+              <div class="col-6 col-sm-auto">
+                <label class="form-label small mb-1">Dari</label>
+                <input type="date" id="filterFrom" class="form-control form-control-sm" onchange="applyDateFilter()">
+              </div>
+              <div class="col-6 col-sm-auto">
+                <label class="form-label small mb-1">Sampai</label>
+                <input type="date" id="filterTo" class="form-control form-control-sm" onchange="applyDateFilter()">
+              </div>
+              <div class="col-12 col-sm-auto">
+                <div class="d-flex flex-wrap gap-1 mt-1">
+                  <button class="btn btn-sm btn-outline-primary" onclick="setPreset('today')">Hari Ini</button>
+                  <button class="btn btn-sm btn-outline-primary" onclick="setPreset('week')">Minggu Ini</button>
+                  <button class="btn btn-sm btn-outline-primary" onclick="setPreset('month')">Bulan Ini</button>
+                  <button class="btn btn-sm btn-outline-primary" onclick="setPreset('lastmonth')">Bulan Lalu</button>
+                </div>
+              </div>
+              <div class="col-12 col-sm text-end ms-auto">
+                <div class="d-flex gap-2 justify-content-end align-items-end flex-wrap">
+                  <span class="small text-muted align-self-end" id="filterSummary"></span>
+                  <button class="btn btn-sm btn-success" onclick="exportSalesXLS()">
+                    <i class="bi bi-file-earmark-excel"></i> Ekspor XLS
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-body p-0">
+            <div class="d-flex align-items-center p-2 ps-3">
+              <input type="text" id="transSearch" class="form-control form-control-sm" style="max-width:220px;" placeholder="Cari..." oninput="renderTransactionsTable()">
+              <span class="ms-auto small text-muted" id="transPaginationInfo"></span>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-naga mb-0 sortable" id="transactionsTable">
+                <thead>
+                  <tr>
+                    <th data-sort="id">Produk</th>
+                    <th data-sort="total_amount">Total</th>
+                    <th data-sort="discount">Diskon</th>
+                    <th data-sort="paid_amount">Bayar</th>
+                    <th data-sort="payment_method">Metode</th>
+                    <th data-sort="cashier_username">Kasir</th>
+                    <th data-sort="status">Status</th>
+                    <th data-sort="created_at">Tanggal</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="transactionsBody"></tbody>
+              </table>
+            </div>
+            <div class="d-flex justify-content-between align-items-center p-2 border-top" id="transPaginationBottom">
+              <span class="small text-muted" id="transSummary"></span>
+              <div class="btn-group btn-group-sm" id="transPaginationBtns"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Import CSV Page -->
+      <div id="page-import" class="admin-page" style="display:none;">
+        <h4 class="page-title"><i class="bi bi-upload"></i> Impor Produk dari CSV</h4>
+        <div class="card">
+          <div class="card-body">
+            <p class="text-muted">Format CSV: <code>Nama Barang,Harga,Stok</code></p>
+            <div class="mb-3">
+              <input type="file" id="csvFileInput" class="form-control" accept=".csv">
+            </div>
+            <button class="btn btn-primary" onclick="previewCSV()">
+              <i class="bi bi-eye"></i> Pratinjau
+            </button>
+            <button class="btn btn-success" onclick="importCSV()" id="importBtn" disabled>
+              <i class="bi bi-database"></i> Impor ke Database
+            </button>
+            <hr>
+            <div id="csvPreview"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Shifts Page -->
+      <div id="page-shifts" class="admin-page" style="display:none;">
+        <h4 class="page-title"><i class="bi bi-clock-history"></i> Laporan Shift</h4>
+        <div class="card">
+          <div class="card-body p-0">
+            <div class="d-flex align-items-center p-2 ps-3">
+              <input type="text" id="shiftSearch" class="form-control form-control-sm" style="max-width:220px;" placeholder="Cari..." oninput="renderShiftsTable()">
+              <span class="ms-auto small text-muted" id="shiftPaginationInfo"></span>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-naga mb-0 sortable" id="shiftsTable">
+                <thead>
+                  <tr><th data-sort="id">ID</th><th data-sort="opened_by">Dibuka Oleh</th><th data-sort="opened_at">Jam Buka</th><th data-sort="closed_at">Jam Tutup</th><th data-sort="closed_by">Ditutup Oleh</th><th data-sort="sales_total">Penjualan</th><th data-sort="sales_count">Transaksi</th><th data-sort="difference">Selisih</th><th>Aksi</th></tr>
+                </thead>
+                <tbody id="shiftsBody"></tbody>
+              </table>
+            </div>
+            <div class="d-flex justify-content-between align-items-center p-2 border-top" id="shiftPaginationBottom">
+              <span class="small text-muted" id="shiftSummary"></span>
+              <div class="btn-group btn-group-sm" id="shiftPaginationBtns"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Users Page -->
+      <div id="page-users" class="admin-page" style="display:none;">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+          <h4 class="page-title mb-0"><i class="bi bi-people-fill"></i> Pengguna</h4>
+          <button class="btn btn-primary" onclick="showAddUserModal()">
+            <i class="bi bi-plus-lg"></i> Tambah Pengguna
+          </button>
+        </div>
+        <div class="card">
+          <div class="card-body p-0">
+            <div class="d-flex align-items-center p-2 ps-3">
+              <input type="text" id="userSearch" class="form-control form-control-sm" style="max-width:220px;" placeholder="Cari..." oninput="renderUsersTable()">
+              <span class="ms-auto small text-muted" id="userPaginationInfo"></span>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-naga mb-0 sortable" id="usersTable">
+                <thead>
+                  <tr><th data-sort="id">#</th><th data-sort="username">Username</th><th data-sort="role">Role</th><th data-sort="created_at">Dibuat</th><th data-sort="updated_at">Diupdate</th><th>Aksi</th></tr>
+                </thead>
+                <tbody id="usersBody"></tbody>
+              </table>
+            </div>
+            <div class="d-flex justify-content-between align-items-center p-2 border-top" id="userPaginationBottom">
+              <span class="small text-muted" id="userSummary"></span>
+              <div class="btn-group btn-group-sm" id="userPaginationBtns"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Product Modal -->
+  <div class="modal fade" id="productModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-shift">
+      <div class="modal-content modal-shift-content">
+        <div class="modal-header modal-shift-header">
+          <h5 class="modal-title" id="productModalTitle">Tambah Produk</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="editProductId">
+          <div class="mb-3">
+            <label class="form-label">Nama Produk</label>
+            <input type="text" id="productName" class="form-control">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Harga (Rp)</label>
+            <input type="text" id="productPrice" class="form-control" data-rupiah placeholder="0">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Stok</label>
+            <input type="number" id="productStock" class="form-control" min="0">
+          </div>
+        </div>
+        <div class="modal-footer modal-shift-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+          <button class="btn btn-primary" onclick="saveProduct()">Simpan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail Transaksi Modal -->
+  <div class="modal fade" id="transactionModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-shift">
+      <div class="modal-content modal-shift-content">
+        <div class="modal-header modal-shift-header">
+          <h5 class="modal-title">Detail Transaksi</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="transactionDetail"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail Shift Modal -->
+  <div class="modal fade" id="shiftDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-shift">
+      <div class="modal-content modal-shift-content">
+        <div class="modal-header modal-shift-header">
+          <h5 class="modal-title">Detail Shift</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="shiftDetail"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- User Modal -->
+  <div class="modal fade" id="userModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-shift">
+      <div class="modal-content modal-shift-content">
+        <div class="modal-header modal-shift-header">
+          <h5 class="modal-title" id="userModalTitle">Tambah Pengguna</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="editUserId">
+          <div class="mb-3">
+            <label class="form-label">Username</label>
+            <input type="text" id="userUsername" class="form-control" autocomplete="off">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Password</label>
+            <input type="password" id="userPassword" class="form-control" autocomplete="off">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Role</label>
+            <select id="userRole" class="form-select">
+              <option value="kasir">Kasir</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer modal-shift-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+          <button class="btn btn-primary" onclick="saveUser()">Simpan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/db-local.js"></script>
+  <script src="assets/js/modern-screenshot.min.js"></script>
+  <script src="assets/js/bootstrap.bundle.min.js"></script>
+  <script src="assets/js/chart.umd.min.js"></script>
+  <script src="assets/js/xlsx.full.min.js"></script>
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/toast.js"></script>
+  <script src="assets/js/receipt.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/admin.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').then(reg => {
+        reg.onupdatefound = () => {
+          const w = reg.installing;
+          w.onstatechange = () => {
+            if (w.state === 'installed' && navigator.serviceWorker.controller) {
+              const t = document.createElement('div');
+              t.style.cssText = 'position:fixed;bottom:20px;left:16px;right:16px;z-index:9999;background:#181e4c;color:#fff;padding:14px 18px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 6px 24px rgba(0,0,0,0.4);animation:slideUp 0.3s ease;font-size:0.9rem;';
+              t.innerHTML = '<div><i class="bi bi-arrow-clockwise"></i> Update tersedia</div><button class="btn btn-sm btn-warning text-dark fw-bold" style="padding:6px 14px;">Refresh</button>';
+              t.querySelector('button').onclick = () => location.reload();
+              document.body.appendChild(t);
+            }
+          };
+        };
+      });
+    }
+    let mobileSidebar = null;
+    document.addEventListener('DOMContentLoaded', function() {
+      mobileSidebar = new bootstrap.Offcanvas(document.getElementById('mobileSidebar'));
+    });
+    function toggleMobileSidebar() { if (mobileSidebar) mobileSidebar.toggle(); }
+    function closeMobileSidebar() { if (mobileSidebar) mobileSidebar.hide(); }
+  </script>
+</body>
+</html>

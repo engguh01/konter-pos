@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>NAGA ACC - POS Kasir</title>
+  <link rel="icon" type="image/svg+xml" href="/icons/logo.svg">
+  <link href="assets/css/bootstrap.min.css" rel="stylesheet">
+  <link href="assets/css/bootstrap-icons.css" rel="stylesheet">
+  <link href="assets/css/fonts.css" rel="stylesheet">
+  <link href="assets/css/style.css" rel="stylesheet">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#181e4c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body>
+  <div class="pos-page">
+  <div class="pos-header">
+    <div class="d-flex justify-content-between align-items-center">
+      <div>
+        <span class="store-name">NAGA ACC</span>
+        <span id="versionDisplay" class="ms-1 small opacity-50"></span>
+        <small class="ms-2 opacity-75" id="clockDisplay"></small>
+        <button class="btn btn-sm btn-outline-light ms-2" onclick="checkForUpdates()" id="updateBtn" title="Cek update">
+          <i class="bi bi-arrow-clockwise"></i>
+        </button>
+      </div>
+      <div class="d-flex align-items-center gap-1">
+        <span id="shiftStatus" class="d-none d-md-inline me-1"></span>
+        <button class="btn btn-sm btn-success" id="btnBukaToko" onclick="showOpenShiftModal()">
+          <i class="bi bi-unlock"></i> <span class="d-none d-lg-inline">Buka Toko</span>
+        </button>
+        <button class="btn btn-sm btn-warning d-none" id="btnTutupToko" onclick="showCloseShiftModal()">
+          <i class="bi bi-lock"></i> <span class="d-none d-lg-inline">Tutup Toko</span>
+        </button>
+        <button class="btn btn-sm btn-outline-light me-2" onclick="showHistory()">
+          <i class="bi bi-clock-history d-lg-none"></i>
+          <span class="d-none d-lg-inline"><i class="bi bi-clock-history"></i> Riwayat</span>
+        </button>
+        <span class="text-white-50 small me-2 d-none d-lg-inline" id="userDisplay"></span>
+        <a href="/index.html" class="btn btn-sm btn-outline-light" onclick="logoutKasir()">
+          <i class="bi bi-box-arrow-right d-lg-none"></i>
+          <span class="d-none d-lg-inline">Keluar</span>
+        </a>
+      </div>
+    </div>
+    <div class="search-box pos-search mt-2">
+      <i class="bi bi-search search-icon"></i>
+      <input type="text" id="searchProduct" class="form-control" placeholder="Cari produk..." autocomplete="off">
+    </div>
+  </div>
+
+  <div class="pos-body">
+    <!-- Products -->
+    <div class="pos-products">
+      <div id="productGrid" class="product-grid">
+        <div class="text-center text-muted py-5">
+          <i class="bi bi-hourglass-split" style="font-size:2rem;"></i>
+          <p class="mt-2">Memuat produk...</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cart backdrop (mobile) -->
+    <div class="cart-backdrop" onclick="closeMobileCart()"></div>
+
+    <!-- Cart -->
+    <div class="pos-cart" id="posCart">
+      <div class="pos-cart-header">
+        <span><i class="bi bi-cart"></i> <span class="d-none d-md-inline">Keranjang</span><span class="d-md-none">Keranjang</span></span>
+        <div>
+          <button class="btn btn-sm btn-outline-light d-none d-md-inline-block" onclick="clearCart()">
+            <i class="bi bi-trash3"></i> Kosongkan
+          </button>
+          <button class="btn btn-sm btn-outline-light d-md-none" onclick="closeMobileCart()">
+            <i class="bi bi-chevron-down"></i> Tutup
+          </button>
+        </div>
+      </div>
+      <div class="pos-cart-items" id="cartItems">
+        <div class="text-center text-muted py-5">
+          <i class="bi bi-cart-x" style="font-size:2rem;"></i>
+          <p class="mt-2">Belum ada item</p>
+        </div>
+      </div>
+      <div class="pos-cart-footer">
+        <div class="cart-summary-row">
+          <span>Subtotal</span>
+          <span id="cartSubtotal">Rp0</span>
+        </div>
+        <div class="cart-summary-row">
+          <span>Diskon</span>
+          <span id="cartDiscountDisplay">Rp0</span>
+        </div>
+        <div class="cart-summary-row total">
+          <span>TOTAL</span>
+          <span id="cartTotal">Rp0</span>
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label small">Diskon</label>
+          <div class="input-group input-group-sm">
+            <input type="number" id="discountInput" class="form-control" placeholder="0" min="0" value="0">
+            <select id="discountType" class="form-select" style="max-width:80px;">
+              <option value="nominal">Rp</option>
+              <option value="percent">%</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="payment-methods">
+          <button class="btn btn-outline-primary active" data-method="tunai">
+            <i class="bi bi-cash"></i> Tunai
+          </button>
+          <button class="btn btn-outline-primary" data-method="qris">
+            <i class="bi bi-qr-code"></i> QRIS
+          </button>
+        </div>
+
+        <div id="tunaiSection">
+          <label class="form-label small">Jumlah Dibayar</label>
+          <input type="text" id="paidAmount" class="form-control" data-rupiah placeholder="0">
+          <div class="cart-summary-row mt-1">
+            <span>Kembali</span>
+            <span id="changeAmount" class="text-success fw-bold">Rp0</span>
+          </div>
+        </div>
+
+        <button class="btn btn-primary w-100 mt-2 py-2 fw-bold" onclick="processPayment()">
+          <i class="bi bi-check-lg"></i> BAYAR
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile FAB -->
+    <button class="cart-fab" onclick="openMobileCart()">
+      <i class="bi bi-cart"></i>
+      <span class="fab-badge" id="fabCount">0</span>
+      <span class="fab-total" id="fabTotal">Rp0</span>
+    </button>
+  </div>
+  </div>
+
+  <!-- History Modal -->
+  <div class="modal fade" id="historyModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-shift">
+      <div class="modal-content modal-shift-content">
+        <div class="modal-header modal-shift-header">
+          <h5 class="modal-title fw-bold"><i class="bi bi-clock-history"></i> Riwayat Transaksi</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-0">
+          <div class="p-2 pb-0 sticky-search">
+            <input type="text" id="historySearch" class="form-control form-control-sm" placeholder="Cari ID, total, metode..." oninput="filterHistory()">
+          </div>
+          <div id="historyList" class="list-group list-group-flush"></div>
+        </div>
+        <div class="modal-footer modal-shift-footer">
+          <button class="btn btn-secondary w-100" data-bs-dismiss="modal">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- POS Detail Transaksi Modal -->
+  <div class="modal fade" id="posTransactionModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-shift">
+      <div class="modal-content modal-shift-content">
+        <div class="modal-header modal-shift-header">
+          <h5 class="modal-title">Detail Transaksi</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="posTransactionDetail"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Success Modal -->
+  <div class="modal fade" id="successModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-shift">
+      <div class="modal-content modal-shift-content">
+        <div class="modal-header modal-shift-header">
+          <h5 class="modal-title fw-bold"><i class="bi bi-check-circle-fill text-success"></i> Transaksi Berhasil</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body text-center">
+          <p class="text-muted mb-3" id="successInfo"></p>
+          <i class="bi bi-check-circle-fill text-success" style="font-size:4rem;"></i>
+        </div>
+        <div class="modal-footer modal-shift-footer">
+          <div class="d-grid gap-2 w-100">
+            <button class="btn btn-primary" onclick="printLastReceipt()">
+              <i class="bi bi-printer"></i> Cetak Struk
+            </button>
+            <button class="btn btn-outline-primary" onclick="downloadLastReceipt()">
+              <i class="bi bi-download"></i> Download Struk
+            </button>
+            <button class="btn btn-secondary" data-bs-dismiss="modal">
+              <i class="bi bi-cart-plus"></i> Transaksi Baru
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Open Shift Modal -->
+  <div class="modal fade" id="openShiftModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered modal-sm modal-shift">
+      <div class="modal-content modal-shift-content">
+        <div class="modal-header modal-shift-header">
+          <h5 class="modal-title fw-bold"><i class="bi bi-unlock-fill"></i> Buka Toko</h5>
+        </div>
+        <div class="modal-body text-center">
+          <p class="text-muted small mb-3">Masukkan uang awal di laci</p>
+          <div class="input-group mb-2">
+            <span class="input-group-text">Rp</span>
+            <input type="text" id="openingCash" class="form-control" data-rupiah placeholder="0" value="0">
+          </div>
+        </div>
+        <div class="modal-footer modal-shift-footer">
+          <button class="btn btn-success w-100" onclick="openShift()">
+            <i class="bi bi-unlock"></i> Buka Toko
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Close Shift Modal -->
+  <div class="modal fade" id="closeShiftModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-shift">
+      <div class="modal-content modal-shift-content">
+        <div class="modal-header modal-shift-header">
+          <h5 class="modal-title fw-bold"><i class="bi bi-lock-fill"></i> Tutup Toko</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div id="shiftSummary" class="mb-3"></div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Uang Akhir (di laci)</label>
+            <div class="input-group">
+              <span class="input-group-text">Rp</span>
+              <input type="text" id="closingCash" class="form-control" data-rupiah placeholder="0" oninput="updateDifference()">
+            </div>
+          </div>
+          <div id="differenceDisplay" class="alert d-none"></div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Catatan (opsional)</label>
+            <textarea id="closeNotes" class="form-control" rows="2" placeholder="Misal: uang pas, ada selisih, dll"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer modal-shift-footer">
+          <div class="d-grid gap-2 w-100">
+            <button class="btn btn-warning fw-bold" onclick="closeShift()">
+              <i class="bi bi-lock"></i> Tutup Toko
+            </button>
+            <button class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Close Success Modal -->
+  <div class="modal fade" id="closeSuccessModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm modal-shift">
+      <div class="modal-content modal-shift-content">
+        <div class="modal-header modal-shift-header">
+          <h5 class="modal-title fw-bold"><i class="bi bi-check-circle-fill"></i> Shift Ditutup</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body text-center">
+          <div id="closeSuccessInfo" class="text-muted small"></div>
+        </div>
+        <div class="modal-footer modal-shift-footer">
+          <button class="btn btn-success" onclick="downloadBackup()" id="backupDownloadBtn"><i class="bi bi-download me-1"></i> Download Backup</button>
+          <button class="btn btn-primary" data-bs-dismiss="modal">Oke</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/db-local.js"></script>
+  <script src="assets/js/modern-screenshot.min.js"></script>
+  <script src="assets/js/bootstrap.bundle.min.js"></script>
+  <script src="assets/js/xlsx.full.min.js"></script>
+  <script src="assets/js/pwa-install.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/toast.js"></script>
+  <script src="assets/js/receipt.js"></script>
+  <script src="assets/js/pos.js"></script>
+  <script>
+    let swRegistration = null;
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').then(reg => {
+        swRegistration = reg;
+        reg.onupdatefound = () => {
+          const w = reg.installing;
+          w.onstatechange = () => {
+            if (w.state === 'installed' && navigator.serviceWorker.controller) {
+              const t = document.createElement('div');
+              t.style.cssText = 'position:fixed;bottom:80px;left:16px;right:16px;z-index:9999;background:#181e4c;color:#fff;padding:14px 18px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 6px 24px rgba(0,0,0,0.4);animation:slideUp 0.3s ease;font-size:0.9rem;';
+              t.innerHTML = '<div><i class="bi bi-arrow-clockwise"></i> Update tersedia</div><button class="btn btn-sm btn-warning text-dark fw-bold" style="padding:6px 14px;">Refresh</button>';
+              t.querySelector('button').onclick = () => location.reload();
+              document.body.appendChild(t);
+            }
+          };
+        };
+      });
+    }
+
+    async function checkForUpdates() {
+      const btn = document.getElementById('updateBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+      try {
+        if (!swRegistration) {
+          showToast('Service worker belum siap', 'warning');
+          return;
+        }
+
+        await swRegistration.update();
+
+        if (swRegistration.installing) {
+          showToast('Update ditemukan, memasang...', 'info');
+        } else {
+          showToast('Sudah versi terbaru', 'success');
+        }
+      } catch (err) {
+        showToast('Gagal cek update: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i>';
+      }
+    }
+  </script>
+
+</body>
+</html>
