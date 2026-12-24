@@ -818,12 +818,20 @@ async function exportSalesXLS() {
     const qrisTotal = qrisTrans.reduce((s, t) => s + t.total_amount, 0);
     const refundTotal = refunded.reduce((s, t) => s + t.total_amount, 0);
 
-    // Hitung estimasi laba dari item yang punya harga modal
-    const compItems = completed.length ? await db.getTransactionItemsBatch(completed.map(t => t.id)) : [];
+    // Ambil semua detail item untuk seluruh transaksi yang diexport
+    const allExportItems = await db.getTransactionItemsBatch(data.map(t => t.id));
+    const itemsByTx = {};
+    allExportItems.forEach(it => {
+      if (!itemsByTx[it.transaction_id]) itemsByTx[it.transaction_id] = [];
+      itemsByTx[it.transaction_id].push(it);
+    });
+
+    // Hitung estimasi laba dari item transaksi completed yang punya harga modal
+    const completedIds = new Set(completed.map(t => t.id));
     let estProfit = 0;
     let itemsWithCost = 0;
-    compItems.forEach(it => {
-      if (it.cost_price !== null && it.cost_price !== undefined) {
+    allExportItems.forEach(it => {
+      if (completedIds.has(it.transaction_id) && it.cost_price !== null && it.cost_price !== undefined) {
         estProfit += (it.price - it.cost_price) * it.quantity;
         itemsWithCost++;
       }
@@ -853,31 +861,70 @@ async function exportSalesXLS() {
       [],
     ], { origin: 'A1' });
 
-    ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } }];
+    ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 9 } }];
 
-    const headers = ['ID Transaksi', 'Total', 'Diskon', 'Bayar', 'Kembali', 'Metode', 'Kasir', 'Status', 'Tanggal'];
+    const headers = ['ID Transaksi', 'Daftar Item', 'Total', 'Diskon', 'Bayar', 'Kembali', 'Metode', 'Kasir', 'Status', 'Tanggal'];
     XLSX.utils.sheet_add_aoa(ws, [headers], { origin: { r: 16, c: 0 } });
 
-    const rows = data.map(t => [
-      '#' + String(t.id).padStart(6, '0'),
-      t.total_amount,
-      t.discount,
-      t.paid_amount,
-      t.change_amount,
-      t.payment_method.toUpperCase(),
-      t.cashier_username || '-',
-      t.status,
-      new Date(t.created_at).toISOString()
-    ]);
+    const txById = {};
+    data.forEach(t => { txById[t.id] = t; });
+
+    const rows = data.map(t => {
+      const txItems = itemsByTx[t.id] || [];
+      const itemSummary = txItems.map(it => {
+        const notePart = it.note ? ` (${it.note})` : '';
+        return `${it.product_name}${notePart} x${it.quantity}`;
+      }).join(', ');
+      return [
+        '#' + String(t.id).padStart(6, '0'),
+        itemSummary || '-',
+        t.total_amount,
+        t.discount,
+        t.paid_amount,
+        t.change_amount,
+        t.payment_method.toUpperCase(),
+        t.cashier_username || '-',
+        t.status,
+        new Date(t.created_at).toLocaleString('id-ID')
+      ];
+    });
     XLSX.utils.sheet_add_aoa(ws, rows, { origin: { r: 17, c: 0 } });
 
     ws['!cols'] = [
-      { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
+      { wch: 14 }, { wch: 42 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
       { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 22 }
+    ];
+
+    // Sheet 2: Detail Item Terjual (1 baris per item)
+    const itemHeaders = ['ID Transaksi', 'Tanggal', 'Status', 'Nama Produk', 'Catatan Tipe HP', 'Qty', 'Harga Jual', 'Harga Modal', 'Subtotal', 'Est. Laba', 'Kasir', 'Metode'];
+    const itemRows = allExportItems.map(it => {
+      const t = txById[it.transaction_id] || {};
+      const hasCost = it.cost_price !== null && it.cost_price !== undefined;
+      const profit = (hasCost && t.status === 'completed') ? (it.price - it.cost_price) * it.quantity : '';
+      return [
+        '#' + String(it.transaction_id).padStart(6, '0'),
+        t.created_at ? new Date(t.created_at).toLocaleString('id-ID') : '-',
+        t.status || '-',
+        it.product_name,
+        it.note || '',
+        it.quantity,
+        it.price,
+        hasCost ? it.cost_price : '',
+        it.subtotal,
+        profit,
+        t.cashier_username || '-',
+        (t.payment_method || '').toUpperCase()
+      ];
+    });
+    const wsItems = XLSX.utils.aoa_to_sheet([itemHeaders, ...itemRows]);
+    wsItems['!cols'] = [
+      { wch: 14 }, { wch: 22 }, { wch: 11 }, { wch: 30 }, { wch: 18 },
+      { wch: 6 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 10 }
     ];
 
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Penjualan');
+    XLSX.utils.book_append_sheet(wb, wsItems, 'Detail Item');
     await saveWorkbookXLSX(wb, `${storeSlug}-penjualan-${periodeText.replace(/[^a-zA-Z0-9]/g, '-')}.xlsx`);
   } catch (err) {
     showToast('Gagal export: ' + err.message, 'error');

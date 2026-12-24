@@ -797,13 +797,18 @@ async function downloadBackup() {
   ], { origin: 'A1' });
   ws1['!cols'] = [{ wch: 18 }, { wch: 20 }];
 
-  const ws2 = XLSX.utils.aoa_to_sheet([['ID', 'Total', 'Diskon', 'Bayar', 'Kembali', 'Metode', 'Kasir', 'Status', 'Tanggal']]);
-  const txRows = d.transactions.map(t => [
-    '#' + String(t.id).padStart(6, '0'), t.total_amount, t.discount, t.paid_amount, t.change_amount,
-    t.payment_method.toUpperCase(), t.cashier_username || '-', t.status, t.created_at
-  ]);
+  const ws2 = XLSX.utils.aoa_to_sheet([['ID', 'Daftar Item', 'Total', 'Diskon', 'Bayar', 'Kembali', 'Metode', 'Kasir', 'Status', 'Tanggal']]);
+  const txRows = d.transactions.map(t => {
+    const itemList = (t.transaction_items || []).map(it =>
+      `${it.product_name}${it.note ? ' (' + it.note + ')' : ''} x${it.quantity}`
+    ).join(', ');
+    return [
+      '#' + String(t.id).padStart(6, '0'), itemList || '-', t.total_amount, t.discount, t.paid_amount, t.change_amount,
+      t.payment_method.toUpperCase(), t.cashier_username || '-', t.status, new Date(t.created_at).toLocaleString('id-ID')
+    ];
+  });
   XLSX.utils.sheet_add_aoa(ws2, txRows, { origin: 'A2' });
-  ws2['!cols'] = [{ wch: 10 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 8 }, { wch: 12 }, { wch: 10 }, { wch: 22 }];
+  ws2['!cols'] = [{ wch: 10 }, { wch: 38 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 8 }, { wch: 12 }, { wch: 10 }, { wch: 22 }];
 
   const ws3 = XLSX.utils.aoa_to_sheet([['Nama Produk', 'Kategori', 'Harga', 'Stok']]);
   const stkRows = d.products.map(p => [p.name, p.category_name || '', p.price, p.stock]);

@@ -45,8 +45,9 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Fitur baru: Auto-Backup Database (.db) terjadwal ke folder pilihan (Harian, Setiap 6 Jam, atau Setiap Tutup Toko) dengan rotasi otomatis file lama
-            - Termasuk seluruh perbaikan v2.0.2 (zona waktu lokal WIB, keamanan login, reset Jumlah Dibayar, WAL checkpoint & restore aman)
+            - Export Excel Penjualan kini memuat kolom Daftar Item + sheet baru Detail Item (lengkap dengan catatan tipe HP, harga modal, & estimasi laba)
+            - Backup Shift XLS kini memuat kolom Daftar Item per transaksi
+            - Optimasi animasi UI 60fps: hapus backdrop-filter blur berat & konflik animasi modal agar jauh lebih mulus di Windows
           releaseDraft: false
           prerelease: false
 

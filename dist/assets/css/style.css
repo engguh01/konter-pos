@@ -362,57 +362,47 @@ body {
   content: '';
   position: absolute;
   border-radius: 50%;
-  filter: blur(80px);
-  animation: floatOrb 8s ease-in-out infinite alternate;
   pointer-events: none;
 }
 
 .login-page::before {
-  width: 400px;
-  height: 400px;
-  background: rgba(255, 107, 0, 0.12);
-  top: -100px;
-  right: -100px;
-  animation-delay: 0s;
+  width: 480px;
+  height: 480px;
+  background: radial-gradient(circle, rgba(255, 107, 0, 0.18) 0%, rgba(255, 107, 0, 0) 70%);
+  top: -120px;
+  right: -120px;
 }
 
 .login-page::after {
-  width: 300px;
-  height: 300px;
-  background: rgba(42, 50, 112, 0.3);
-  bottom: -80px;
-  left: -80px;
-  animation-delay: -4s;
-}
-
-@keyframes floatOrb {
-  0% { transform: translate(0, 0) scale(1); }
-  100% { transform: translate(30px, -30px) scale(1.15); }
+  width: 420px;
+  height: 420px;
+  background: radial-gradient(circle, rgba(26, 61, 102, 0.45) 0%, rgba(26, 61, 102, 0) 70%);
+  bottom: -100px;
+  left: -100px;
 }
 
 .login-card {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  background: #ffffff;
   border-radius: var(--radius-xl);
   padding: 2.5rem;
   width: 100%;
   max-width: 420px;
-  box-shadow: var(--shadow-xl), 0 0 80px rgba(0, 0, 0, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: var(--shadow-xl);
+  border: 1px solid rgba(15, 39, 68, 0.08);
   position: relative;
   z-index: 1;
-  animation: cardEnter 0.6s var(--ease-out) both;
+  animation: cardEnter 0.22s var(--ease-out) both;
+  will-change: transform, opacity;
 }
 
 @keyframes cardEnter {
   from {
     opacity: 0;
-    transform: translateY(30px) scale(0.96);
+    transform: translate3d(0, 12px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -1331,23 +1321,25 @@ body {
   padding: 0.5rem;
 }
 
-/* ── Modal System ── */
+/* ── Modal System (GPU-composited, smooth 60fps) ── */
+.modal.fade {
+  transition: opacity 0.15s ease-out;
+}
+
+.modal.fade .modal-dialog {
+  transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1);
+  transform: translate3d(0, 12px, 0) scale(0.98);
+  will-change: transform;
+}
+
+.modal.show .modal-dialog {
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
 .modal-content {
   border: none;
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-xl);
-  animation: modalEnter 0.3s var(--ease-out) both;
-}
-
-@keyframes modalEnter {
-  from {
-    opacity: 0;
-    transform: translateY(16px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
 }
 
 .modal-header {
@@ -1364,9 +1356,12 @@ body {
   border-top: 1px solid var(--border-light);
 }
 
+.modal-backdrop.fade {
+  transition: opacity 0.15s ease-out;
+}
+
 .modal-backdrop.show {
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  opacity: 0.45;
 }
 
 /* ── Search Box ── */
