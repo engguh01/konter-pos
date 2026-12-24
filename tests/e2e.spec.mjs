@@ -97,6 +97,7 @@ test.describe('KONTER POS End-to-End Flow', () => {
     await page.click('.pos-cart-footer button:has-text("BAYAR")');
     await expect(page.locator('#successModal')).toBeVisible();
     await page.click('#successModal button:has-text("Transaksi Baru")');
+    await expect(page.locator('#successModal')).toBeHidden();
 
     // 9. Auto-Tag Persamaan Tipe HP: cari "Redmi Note 12" di search POS
     await page.fill('#searchProduct', 'Redmi Note 12');
@@ -106,8 +107,10 @@ test.describe('KONTER POS End-to-End Flow', () => {
 
     // 10. Cek Riwayat Transaksi di POS
     await page.click('button:has-text("Riwayat")');
+    await expect(page.locator('#historyModal')).toBeVisible();
     await expect(page.locator('#historyList')).toContainText('Redmi Note 12');
     await page.click('#historyModal button:has-text("Tutup")');
+    await expect(page.locator('#historyModal')).toBeHidden();
 
     // 11. Tutup Toko (Shift)
     await page.click('#btnTutupToko');
@@ -116,6 +119,7 @@ test.describe('KONTER POS End-to-End Flow', () => {
     await page.click('#closeShiftModal button:has-text("Tutup Toko")');
     await expect(page.locator('#closeSuccessModal')).toBeVisible();
     await page.click('#closeSuccessModal button:has-text("Oke")');
+    await expect(page.locator('#closeSuccessModal')).toBeHidden();
 
     // 12. Kembali ke Admin -> Verifikasi Laba, Log Tipe HP, dan Refund
     await page.click('a:has-text("Keluar")');
@@ -135,6 +139,7 @@ test.describe('KONTER POS End-to-End Flow', () => {
     await expect(page.locator('#deviceLogsList')).toContainText('Redmi Note 12');
     await expect(page.locator('#deviceLogsList')).toContainText('1x terpasang');
     await page.click('#deviceLogsModal button:has-text("Tutup")');
+    await expect(page.locator('#deviceLogsModal')).toBeHidden();
 
     // Cek Refund transaksi
     await page.click('.admin-sidebar a[data-page="transactions"]');
