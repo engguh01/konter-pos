@@ -45,11 +45,8 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Perbaikan zona waktu lokal (WIB/WITA/WIT) pada tanggal transaksi, shift, dashboard, grafik, dan filter laporan
-            - Perbaikan keamanan login: password default otomatis nonaktif setelah password diubah di menu Pengguna + proteksi hapus Admin terakhir
-            - Reset otomatis input Jumlah Dibayar & Diskon setelah transaksi selesai atau keranjang dikosongkan
-            - Perbaikan Backup (WAL checkpoint) & Restore database (.db) agar aman dari file lock Windows
-            - Proteksi double-refund dan pesan error barcode duplikat yang lebih jelas
+            - Fitur baru: Auto-Backup Database (.db) terjadwal ke folder pilihan (Harian, Setiap 6 Jam, atau Setiap Tutup Toko) dengan rotasi otomatis file lama
+            - Termasuk seluruh perbaikan v2.0.2 (zona waktu lokal WIB, keamanan login, reset Jumlah Dibayar, WAL checkpoint & restore aman)
           releaseDraft: false
           prerelease: false
 

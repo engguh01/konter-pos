@@ -466,6 +466,57 @@
             </div>
 
             <div class="card card-naga mt-3">
+              <div class="card-header"><i class="bi bi-clock-history"></i> Auto-Backup Database</div>
+              <div class="card-body">
+                <div class="form-check form-switch mb-3">
+                  <input class="form-check-input" type="checkbox" id="setAutoBackupEnabled" onchange="toggleAutoBackupFields()">
+                  <label class="form-check-label fw-semibold" for="setAutoBackupEnabled">Aktifkan Auto-Backup Otomatis</label>
+                </div>
+                <div id="autoBackupFields">
+                  <div class="mb-2">
+                    <label class="form-label small mb-1">Folder Tujuan Backup</label>
+                    <div class="input-group input-group-sm">
+                      <input type="text" id="setAutoBackupDir" class="form-control" placeholder="Pilih folder tujuan..." readonly>
+                      <button class="btn btn-outline-primary" type="button" onclick="pickAutoBackupFolder()" id="btnPickBackupDir">
+                        <i class="bi bi-folder2-open"></i> Pilih
+                      </button>
+                    </div>
+                  </div>
+                  <div class="row g-2 mb-2">
+                    <div class="col-7">
+                      <label class="form-label small mb-1">Jadwal</label>
+                      <select id="setAutoBackupInterval" class="form-select form-select-sm" onchange="toggleAutoBackupFields()">
+                        <option value="daily">Harian (1x sehari)</option>
+                        <option value="every_6h">Setiap 6 Jam</option>
+                        <option value="on_shift_close">Setiap Tutup Toko (Shift)</option>
+                      </select>
+                    </div>
+                    <div class="col-5" id="autoBackupTimeWrap">
+                      <label class="form-label small mb-1">Jam Jadwal</label>
+                      <input type="time" id="setAutoBackupTime" class="form-control form-control-sm" value="21:00">
+                    </div>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label small mb-1">Simpan Maksimal File Backup</label>
+                    <input type="number" id="setAutoBackupKeep" class="form-control form-control-sm" min="1" max="90" value="14">
+                    <div class="form-text small">File lebih lama otomatis dihapus agar penyimpanan tidak penuh.</div>
+                  </div>
+                  <div class="small text-muted mb-2">
+                    Backup terakhir: <strong id="autoBackupLastAt">Belum pernah</strong>
+                  </div>
+                </div>
+                <div class="d-flex gap-2 flex-wrap mt-2">
+                  <button class="btn btn-sm btn-primary" type="button" onclick="saveAutoBackupSettings()">
+                    <i class="bi bi-check-lg"></i> Simpan Jadwal
+                  </button>
+                  <button class="btn btn-sm btn-outline-success" type="button" onclick="runAutoBackupNow()" id="btnRunAutoBackupNow">
+                    <i class="bi bi-play-fill"></i> Tes Backup Sekarang
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card card-naga mt-3">
               <div class="card-header">Pembaruan Aplikasi</div>
               <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-2">

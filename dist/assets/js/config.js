@@ -1,6 +1,6 @@
 // KONTER POS — Konfigurasi & Helper
 
-const APP_VERSION = 'v2.0.2';
+const APP_VERSION = 'v2.0.3';
 
 // Info toko dinamis (di-load dari database settings)
 let STORE_INFO = {
@@ -127,4 +127,67 @@ async function saveWorkbookXLSX(wb, filename) {
   }
   XLSX.writeFile(wb, filename);
   return filename;
+}
+
+// ── Auto-Backup Scheduler (Tauri Desktop) ──
+let _autoBackupTimer = null;
+let _autoBackupRunning = false;
+
+async function checkAndRunAutoBackup(trigger) {
+  if (_autoBackupRunning) return false;
+  if (typeof db === 'undefined' || !db.isTauri || !db.isTauri()) return false;
+
+  try {
+    const s = await db.getSettings();
+    if (s.auto_backup_enabled !== '1' || !s.auto_backup_dir) return false;
+
+    const interval = s.auto_backup_interval || 'daily';
+    const lastAt = s.auto_backup_last_at || '';
+    const now = new Date();
+    let shouldRun = false;
+
+    if (trigger === 'shift_close') {
+      shouldRun = interval === 'on_shift_close';
+    } else if (interval === 'daily') {
+      const todayStr = toLocalDateString(now);
+      const lastDate = lastAt ? lastAt.slice(0, 10) : '';
+      const targetTime = s.auto_backup_time || '21:00';
+      const nowTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      if (lastDate !== todayStr && nowTime >= targetTime) {
+        shouldRun = true;
+      }
+    } else if (interval === 'every_6h') {
+      if (!lastAt) {
+        shouldRun = true;
+      } else {
+        const diffMs = now.getTime() - new Date(lastAt).getTime();
+        if (isNaN(diffMs) || diffMs >= 6 * 60 * 60 * 1000) {
+          shouldRun = true;
+        }
+      }
+    }
+
+    if (!shouldRun) return false;
+
+    _autoBackupRunning = true;
+    const saved = await db.runAutoBackup(s.auto_backup_dir, parseInt(s.auto_backup_keep, 10) || 14);
+    if (typeof showToast === 'function') {
+      showToast('Auto-backup database berhasil tersimpan', 'success');
+    }
+    const lastEl = document.getElementById('autoBackupLastAt');
+    if (lastEl) lastEl.textContent = new Date().toLocaleString('id-ID');
+    return saved;
+  } catch (err) {
+    console.warn('Auto-backup gagal:', err);
+    return false;
+  } finally {
+    _autoBackupRunning = false;
+  }
+}
+
+function startAutoBackupScheduler() {
+  if (typeof db === 'undefined' || !db.isTauri || !db.isTauri()) return;
+  if (_autoBackupTimer) return;
+  setTimeout(() => checkAndRunAutoBackup('timer'), 10000);
+  _autoBackupTimer = setInterval(() => checkAndRunAutoBackup('timer'), 5 * 60 * 1000);
 }

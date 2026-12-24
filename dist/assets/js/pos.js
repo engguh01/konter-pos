@@ -726,6 +726,7 @@ async function closeShift() {
 
     new bootstrap.Modal(document.getElementById('closeSuccessModal')).show();
     prepareBackup(shiftId, closingCash, notes, closedBy);
+    checkAndRunAutoBackup('shift_close');
   } catch (err) {
     showToast('Gagal tutup toko: ' + err.message, 'error');
   } finally {
@@ -858,6 +859,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadStoreInfo();
     await loadCategoriesPOS();
     await initShift();
+    startAutoBackupScheduler();
   } catch (err) {
     console.error('Init error:', err);
     showShiftClosedUI();

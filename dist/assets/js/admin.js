@@ -73,6 +73,7 @@ async function initAdmin() {
   loadSettingsPage();
   initTableSorts();
   setupRupiahInputs();
+  startAutoBackupScheduler();
 }
 
 // ===================== CATEGORIES =====================
@@ -1386,7 +1387,19 @@ async function loadSettingsPage() {
     document.getElementById('btnRestoreDb').disabled = !isDesktop;
     document.getElementById('btnTestPrinter').disabled = !isDesktop;
     document.getElementById('btnCheckUpdate').disabled = !isDesktop;
+    document.getElementById('btnPickBackupDir').disabled = !isDesktop;
+    document.getElementById('btnRunAutoBackupNow').disabled = !isDesktop;
     document.getElementById('settingsAppVersion').textContent = APP_VERSION;
+
+    document.getElementById('setAutoBackupEnabled').checked = s.auto_backup_enabled === '1';
+    document.getElementById('setAutoBackupDir').value = s.auto_backup_dir || '';
+    document.getElementById('setAutoBackupInterval').value = s.auto_backup_interval || 'daily';
+    document.getElementById('setAutoBackupTime').value = s.auto_backup_time || '21:00';
+    document.getElementById('setAutoBackupKeep').value = s.auto_backup_keep || '14';
+    document.getElementById('autoBackupLastAt').textContent = s.auto_backup_last_at
+      ? new Date(s.auto_backup_last_at).toLocaleString('id-ID')
+      : 'Belum pernah';
+    toggleAutoBackupFields();
   } catch (err) {
     console.error('Load settings error:', err);
   }
@@ -1493,5 +1506,65 @@ async function restoreLocalDb() {
     }
   } catch (err) {
     showToast('Gagal restore: ' + err.message, 'error');
+  }
+}
+
+function toggleAutoBackupFields() {
+  const enabled = document.getElementById('setAutoBackupEnabled').checked;
+  const interval = document.getElementById('setAutoBackupInterval').value;
+  document.getElementById('autoBackupFields').style.opacity = enabled ? '1' : '0.55';
+  document.getElementById('autoBackupTimeWrap').style.display = interval === 'daily' ? 'block' : 'none';
+}
+
+async function pickAutoBackupFolder() {
+  try {
+    const dir = await db.pickFolderDialog();
+    if (dir) {
+      document.getElementById('setAutoBackupDir').value = dir;
+    }
+  } catch (err) {
+    showToast('Gagal memilih folder: ' + err, 'error');
+  }
+}
+
+async function saveAutoBackupSettings() {
+  const enabled = document.getElementById('setAutoBackupEnabled').checked;
+  const dir = document.getElementById('setAutoBackupDir').value.trim();
+  const interval = document.getElementById('setAutoBackupInterval').value;
+  const time = document.getElementById('setAutoBackupTime').value || '21:00';
+  const keep = Math.max(1, parseInt(document.getElementById('setAutoBackupKeep').value, 10) || 14);
+
+  if (enabled && !dir) {
+    showToast('Pilih folder tujuan backup terlebih dahulu', 'warning');
+    return;
+  }
+  try {
+    await db.saveSettings({
+      auto_backup_enabled: enabled ? '1' : '0',
+      auto_backup_dir: dir,
+      auto_backup_interval: interval,
+      auto_backup_time: time,
+      auto_backup_keep: String(keep)
+    });
+    showToast('Pengaturan auto-backup tersimpan', 'success');
+    if (enabled) checkAndRunAutoBackup('timer');
+  } catch (err) {
+    showToast('Gagal menyimpan jadwal backup: ' + err.message, 'error');
+  }
+}
+
+async function runAutoBackupNow() {
+  const dir = document.getElementById('setAutoBackupDir').value.trim();
+  const keep = Math.max(1, parseInt(document.getElementById('setAutoBackupKeep').value, 10) || 14);
+  if (!dir) {
+    showToast('Pilih folder tujuan backup terlebih dahulu', 'warning');
+    return;
+  }
+  try {
+    const saved = await db.runAutoBackup(dir, keep);
+    document.getElementById('autoBackupLastAt').textContent = new Date().toLocaleString('id-ID');
+    showToast('Auto-backup tersimpan di: ' + saved, 'success');
+  } catch (err) {
+    showToast('Gagal auto-backup: ' + err, 'error');
   }
 }

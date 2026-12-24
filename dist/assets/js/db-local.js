@@ -15,7 +15,13 @@ const DEFAULT_SETTINGS = {
   low_stock_threshold: '3',
   printer_mode: 'dialog',
   printer_name: '',
-  open_drawer: '0'
+  open_drawer: '0',
+  auto_backup_enabled: '0',
+  auto_backup_dir: '',
+  auto_backup_interval: 'daily',
+  auto_backup_time: '21:00',
+  auto_backup_keep: '14',
+  auto_backup_last_at: ''
 };
 
 const DEFAULT_CATEGORIES = [
@@ -1078,6 +1084,28 @@ const db = {
       console.warn('SQL close warning:', e);
     }
     return tauriInvoke('restore_database_dialog');
+  },
+
+  async pickFolderDialog() {
+    if (!isTauriEnv()) throw new Error('Pilih folder hanya tersedia di aplikasi desktop Tauri.');
+    return tauriInvoke('pick_folder_dialog');
+  },
+
+  async runAutoBackup(dirPath, keepCount) {
+    if (!isTauriEnv()) throw new Error('Auto-backup hanya tersedia di aplikasi desktop Tauri.');
+    try {
+      await sqlExecute('PRAGMA wal_checkpoint(TRUNCATE)');
+    } catch (e) {
+      console.warn('WAL checkpoint warning:', e);
+    }
+    const stamp = localNowISO().replace(/[:T]/g, '-');
+    const savedPath = await tauriInvoke('auto_backup_to_dir', {
+      dirPath,
+      stamp,
+      keepCount: parseInt(keepCount, 10) || 14
+    });
+    await db.saveSettings({ auto_backup_last_at: localNowISO() });
+    return savedPath;
   },
 
   // ── Native ESC/POS Direct Print (Tauri Windows) ──

@@ -95,6 +95,75 @@ fn restore_database_dialog(app: AppHandle) -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
+fn pick_folder_dialog(app: AppHandle) -> Result<Option<String>, String> {
+    let folder = app
+        .dialog()
+        .file()
+        .set_title("Pilih Folder Tujuan Auto-Backup")
+        .blocking_pick_folder();
+
+    let Some(dir) = folder else {
+        return Ok(None);
+    };
+    let path = dir
+        .into_path()
+        .map_err(|e| format!("Path folder tidak valid: {}", e))?;
+    Ok(Some(path.to_string_lossy().to_string()))
+}
+
+#[tauri::command]
+fn auto_backup_to_dir(
+    app: AppHandle,
+    dir_path: String,
+    stamp: String,
+    keep_count: usize,
+) -> Result<String, String> {
+    let db_path = resolve_db_path(&app)?;
+    if !db_path.exists() {
+        return Err("File database belum ditemukan.".to_string());
+    }
+    let target_dir = PathBuf::from(dir_path.trim());
+    if !target_dir.exists() {
+        fs::create_dir_all(&target_dir)
+            .map_err(|e| format!("Folder backup tidak dapat diakses: {}", e))?;
+    }
+
+    let safe_stamp: String = stamp
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .collect();
+    let filename = format!("konter-pos-auto-{}.db", safe_stamp);
+    let dest_path = target_dir.join(&filename);
+
+    fs::copy(&db_path, &dest_path)
+        .map_err(|e| format!("Gagal menyalin auto-backup: {}", e))?;
+
+    // Rotasi otomatis: simpan hanya `keep_count` file backup terbaru
+    if keep_count > 0 {
+        if let Ok(entries) = fs::read_dir(&target_dir) {
+            let mut backups: Vec<PathBuf> = entries
+                .filter_map(|e| e.ok().map(|x| x.path()))
+                .filter(|p| {
+                    p.file_name()
+                        .and_then(|n| n.to_str())
+                        .map(|n| n.starts_with("konter-pos-auto-") && n.ends_with(".db"))
+                        .unwrap_or(false)
+                })
+                .collect();
+            backups.sort();
+            if backups.len() > keep_count {
+                let to_remove = backups.len() - keep_count;
+                for old in backups.into_iter().take(to_remove) {
+                    let _ = fs::remove_file(old);
+                }
+            }
+        }
+    }
+
+    Ok(dest_path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
 fn save_file_dialog(
     app: AppHandle,
     default_name: String,
@@ -302,6 +371,8 @@ pub fn run() {
             get_db_path,
             backup_database_dialog,
             restore_database_dialog,
+            pick_folder_dialog,
+            auto_backup_to_dir,
             save_file_dialog,
             check_app_update,
             install_app_update,
