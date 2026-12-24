@@ -37,7 +37,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXkgNTM5N0U1RTAxMUE1OTk2NgpSV1JtbWFVUjRPV1hVMXZxbnpjc210aFdoOHhydWdHbEs4eFBlbGx1UVUzdXlBQ2pvOHRmVkU1UAo=",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXkgNUVDMEQ1QTcyOEUzQkU5MQpSV1NSdnVNb3A5WEFYZ3dzd3NkQSsweC9FcFRkUVMrVCtDRjFQYjRjaUp6N1doaSt2VEphVWpHVwo=",
       "endpoints": [
         "https://github.com/engguh01/konter-pos/releases/latest/download/latest.json"
       ]

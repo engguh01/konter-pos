@@ -305,7 +305,7 @@ mod platform {
 
             let mut doc_name = to_wide("Konter POS Receipt");
             let mut data_type = to_wide("RAW");
-            let mut doc_info = DOC_INFO_1W {
+            let doc_info = DOC_INFO_1W {
                 pDocName: doc_name.as_mut_ptr(),
                 pOutputFile: ptr::null_mut(),
                 pDatatype: data_type.as_mut_ptr(),
