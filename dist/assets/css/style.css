@@ -129,7 +129,7 @@ body {
 .btn {
   font-weight: 600;
   letter-spacing: 0.01em;
-  transition: all var(--duration-normal) var(--ease-out);
+  transition: transform 0.14s var(--ease-out), box-shadow 0.14s var(--ease-out), background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
   border-radius: var(--radius-sm);
   position: relative;
   overflow: hidden;
@@ -170,16 +170,16 @@ body {
 .btn-secondary {
   background: linear-gradient(135deg, var(--secondary) 0%, var(--secondary-light) 100%);
   border: none;
-  color: var(--primary-dark) !important;
+  color: #ffffff !important;
   box-shadow: var(--shadow-xs);
 }
 
 .btn-secondary:hover,
 .btn-secondary:focus {
-  background: linear-gradient(135deg, var(--secondary-light) 0%, var(--secondary) 100%);
-  color: var(--primary-dark) !important;
+  background: linear-gradient(135deg, var(--secondary-dark) 0%, var(--secondary) 100%);
+  color: #ffffff !important;
   box-shadow: 0 4px 16px rgba(255, 107, 0, 0.35);
-  transform: translateY(-1px);
+  transform: translate3d(0, -1px, 0);
 }
 
 .btn-outline-primary {
@@ -244,7 +244,7 @@ body {
   padding: 0.6rem 0.85rem;
   font-size: 0.925rem;
   color: var(--text-primary);
-  transition: all var(--duration-normal) var(--ease-out);
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
   background-color: var(--bg-surface);
 }
 
@@ -2097,4 +2097,31 @@ body.has-offline-banner .pos-cart-items {
 
 .confirm-body {
   white-space: pre-line;
+}
+
+/* === UI POLISH: NAVY #0F2744 + ORANGE #FF6B00 === */
+.product-card {
+  border: 1px solid #e4e9f0;
+  transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1), border-color 0.14s ease, box-shadow 0.14s ease;
+  will-change: transform;
+}
+.product-card:hover {
+  border-color: #FF6B00;
+  transform: translate3d(0, -2px, 0);
+  box-shadow: 0 6px 18px rgba(15, 39, 68, 0.09);
+}
+.pos-cart-footer .btn-primary {
+  background: linear-gradient(135deg, #FF6B00 0%, #ff8533 100%) !important;
+  box-shadow: 0 4px 14px rgba(255, 107, 0, 0.3);
+  letter-spacing: 0.5px;
+}
+.pos-cart-footer .btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #d95b00 0%, #FF6B00 100%) !important;
+  box-shadow: 0 6px 18px rgba(255, 107, 0, 0.4);
+}
+.admin-sidebar .nav-link.active {
+  border-left: 3px solid #FF6B00;
+}
+.card, .card-naga {
+  border: 1px solid #e4e9f0;
 }
