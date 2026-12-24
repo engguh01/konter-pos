@@ -136,8 +136,10 @@ test.describe('KONTER POS End-to-End Flow', () => {
     // Cek Log Tipe HP di Admin Produk
     await page.click('.admin-sidebar a[data-page="products"]');
     await page.click('#productsBody tr:has-text("TG Ceramic Matte") button[title="Log Tipe HP Terpasang"]');
+    await expect(page.locator('#deviceLogsModal')).toBeVisible();
     await expect(page.locator('#deviceLogsList')).toContainText('Redmi Note 12');
     await expect(page.locator('#deviceLogsList')).toContainText('1x terpasang');
+    await page.waitForTimeout(350);
     await page.click('#deviceLogsModal button:has-text("Tutup")');
     await expect(page.locator('#deviceLogsModal')).toBeHidden();
 
