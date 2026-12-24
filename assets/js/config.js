@@ -1,6 +1,6 @@
 // NAGA ACC POS — Konfigurasi (full offline — IndexedDB)
 
-const APP_VERSION = 'v1.1.3';
+const APP_VERSION = 'v1.0.0';
 
 // Info toko (public, aman di-hardcode)
 const STORE_INFO = {
