@@ -45,8 +45,8 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Splash screen animasi logo Lottie (Gesanika Splash 60fps, full offline) saat aplikasi pertama kali dibuka, dengan transisi fade-out mulus dan opsi klik/Esc untuk skip
-            - Menu Daftar Transaksi dan Laporan Transaksi terpisah sejajar di sidebar Admin
+            - Hilangkan kedipan kotak putih (white flash) saat aplikasi pertama kali dibuka: window baru muncul setelah background #001d3d & frame pertama splash Lottie siap dirender
+            - Splash screen animasi logo Lottie (Gesanika Splash 60fps, full offline) kini diputar penuh dari frame 0 tanpa terpotong saat startup
           releaseDraft: false
           prerelease: false
 

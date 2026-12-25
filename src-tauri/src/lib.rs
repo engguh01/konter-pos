@@ -19,6 +19,14 @@ fn resolve_db_path(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 #[tauri::command]
+fn show_main_window(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.show();
+        let _ = win.set_focus();
+    }
+}
+
+#[tauri::command]
 fn get_db_path(app: AppHandle) -> Result<String, String> {
     let path = resolve_db_path(&app)?;
     Ok(path.to_string_lossy().to_string())
@@ -376,7 +384,21 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .setup(|app| {
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(1500));
+                if let Some(win) = handle.get_webview_window("main") {
+                    if !win.is_visible().unwrap_or(false) {
+                        let _ = win.show();
+                        let _ = win.set_focus();
+                    }
+                }
+            });
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
+            show_main_window,
             get_db_path,
             backup_database_dialog,
             restore_database_dialog,
