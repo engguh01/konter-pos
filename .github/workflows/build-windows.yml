@@ -45,8 +45,8 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Optimasi tampilan penuh untuk layar laptop 1366x768 (POS kasir muat lebih banyak kartu produk, area keranjang lebih lega, Dashboard & tabel Admin pas 1 layar, serta aplikasi otomatis terbuka maximized)
-            - Ekspor Excel Semua Kategori otomatis membuat tab laporan tersendiri per kategori (Hydrogel, Voucher, Kartu Perdana, Aksesoris, dll)
+            - Memindahkan opsi Cetak 2 rangkap (Original + Copy) ke dalam section Printer Thermal pada halaman Pengaturan Admin
+            - Termasuk seluruh optimasi layar 1366x768 & Ekspor Excel multi-tab per kategori
           releaseDraft: false
           prerelease: false
 

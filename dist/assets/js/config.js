@@ -1,6 +1,6 @@
 // KONTER POS — Konfigurasi & Helper
 
-const APP_VERSION = 'v2.0.8';
+const APP_VERSION = 'v2.0.9';
 
 // Info toko dinamis (di-load dari database settings)
 let STORE_INFO = {
