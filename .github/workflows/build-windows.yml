@@ -45,8 +45,8 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Menu Daftar Transaksi dan Laporan Transaksi kini menjadi menu terpisah sejajar di sidebar Admin agar lebih rapi dan cepat diakses
-            - Halaman Laporan Transaksi dilengkapi preview summary (omset, estimasi laba, Tunai/QRIS, rekap per kategori, preview item terjual) dan tombol Ekspor XLS langsung
+            - Splash screen animasi logo Lottie (Gesanika Splash 60fps, full offline) saat aplikasi pertama kali dibuka, dengan transisi fade-out mulus dan opsi klik/Esc untuk skip
+            - Menu Daftar Transaksi dan Laporan Transaksi terpisah sejajar di sidebar Admin
           releaseDraft: false
           prerelease: false
 

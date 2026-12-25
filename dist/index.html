@@ -14,6 +14,17 @@
   <link href="assets/css/style.css" rel="stylesheet">
 </head>
 <body>
+  <!-- Animated Splash Screen (Lottie) -->
+  <div id="splashOverlay" style="position:fixed;inset:0;z-index:99999;background:#001d3d;display:flex;align-items:center;justify-content:center;overflow:hidden;transition:opacity 0.35s ease;cursor:pointer;" title="Klik atau tekan Esc untuk melewati">
+    <div id="splashLottie" style="width:100%;height:100%;max-width:100vw;max-height:100vh;"></div>
+  </div>
+  <script>
+    if (sessionStorage.getItem('konter_splash_shown') === '1') {
+      var _sp = document.getElementById('splashOverlay');
+      if (_sp) _sp.remove();
+    }
+  </script>
+
   <div class="login-page">
     <div class="login-card">
       <div class="text-center mb-2">
@@ -67,12 +78,73 @@
     </div>
   </div>
 
+  <script src="assets/js/lottie.min.js"></script>
   <script src="assets/js/db-local.js"></script>
   <script src="assets/js/config.js"></script>
   <script src="assets/js/bootstrap.bundle.min.js"></script>
   <script src="assets/js/toast.js"></script>
   <script src="assets/js/auth.js"></script>
   <script>
+    (function initSplashScreen() {
+      const overlay = document.getElementById('splashOverlay');
+      if (!overlay) return;
+      let closed = false;
+      let anim = null;
+
+      function closeSplash() {
+        if (closed) return;
+        closed = true;
+        sessionStorage.setItem('konter_splash_shown', '1');
+        overlay.style.opacity = '0';
+        overlay.style.pointerEvents = 'none';
+        setTimeout(() => {
+          try { if (anim) anim.destroy(); } catch (_) {}
+          overlay.remove();
+        }, 360);
+      }
+
+      overlay.addEventListener('click', closeSplash);
+      document.addEventListener('keydown', function onSplashKey(e) {
+        if (closed) { document.removeEventListener('keydown', onSplashKey); return; }
+        if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') {
+          document.removeEventListener('keydown', onSplashKey);
+          closeSplash();
+        }
+      });
+
+      const safetyTimer = setTimeout(closeSplash, 3800);
+
+      try {
+        if (typeof lottie !== 'undefined') {
+          anim = lottie.loadAnimation({
+            container: document.getElementById('splashLottie'),
+            renderer: 'svg',
+            loop: false,
+            autoplay: true,
+            path: 'assets/animations/gesanika-splash.json',
+            rendererSettings: {
+              preserveAspectRatio: 'xMidYMid meet',
+              progressiveLoad: false
+            }
+          });
+          anim.addEventListener('complete', () => {
+            clearTimeout(safetyTimer);
+            closeSplash();
+          });
+          anim.addEventListener('data_failed', () => {
+            clearTimeout(safetyTimer);
+            closeSplash();
+          });
+        } else {
+          clearTimeout(safetyTimer);
+          closeSplash();
+        }
+      } catch (e) {
+        clearTimeout(safetyTimer);
+        closeSplash();
+      }
+    })();
+
     document.addEventListener('DOMContentLoaded', async () => {
       try {
         await db.init();
