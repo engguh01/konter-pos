@@ -45,8 +45,8 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Saat Ekspor XLS dengan filter Semua Kategori, otomatis membuat tab/sheet laporan tersendiri untuk tiap kategori yang terjual (misal tab Hydrogel, Voucher, Kartu Perdana, Aksesoris, dll) lengkap dengan ringkasan omset, qty, modal, & estimasi laba per kategori
-            - Sinkronisasi langsung input tanggal custom Dari/Sampai saat klik Ekspor XLS
+            - Optimasi tampilan penuh untuk layar laptop 1366x768 (POS kasir muat lebih banyak kartu produk, area keranjang lebih lega, Dashboard & tabel Admin pas 1 layar, serta aplikasi otomatis terbuka maximized)
+            - Ekspor Excel Semua Kategori otomatis membuat tab laporan tersendiri per kategori (Hydrogel, Voucher, Kartu Perdana, Aksesoris, dll)
           releaseDraft: false
           prerelease: false
 
