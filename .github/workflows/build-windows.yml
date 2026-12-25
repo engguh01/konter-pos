@@ -45,8 +45,8 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Pemisahan sub-menu Transaksi menjadi Daftar Transaksi (list semua transaksi) dan Laporan Transaksi (preview summary omset, laba, Tunai/QRIS, rekap per kategori, preview item terjual, + Ekspor XLS)
-            - Pilihan ukuran kertas struk 58mm & 80mm di menu Pengaturan -> Printer Thermal
+            - Menu Daftar Transaksi dan Laporan Transaksi kini menjadi menu terpisah sejajar di sidebar Admin agar lebih rapi dan cepat diakses
+            - Halaman Laporan Transaksi dilengkapi preview summary (omset, estimasi laba, Tunai/QRIS, rekap per kategori, preview item terjual) dan tombol Ekspor XLS langsung
           releaseDraft: false
           prerelease: false
 

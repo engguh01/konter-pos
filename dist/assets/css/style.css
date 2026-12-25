@@ -2269,20 +2269,3 @@ body.has-offline-banner .pos-cart-items {
   font-weight: 600;
   border-radius: 6px;
 }
-
-/* Sidebar submenu under Transaksi */
-.nav-group-label {
-  padding: 0.55rem 1.25rem 0.2rem;
-  font-size: 0.74rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  color: rgba(255, 255, 255, 0.45);
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.nav-sub-group .nav-sub-link {
-  padding-left: 2rem !important;
-  font-size: 0.84rem !important;
-}
