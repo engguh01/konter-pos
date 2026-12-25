@@ -557,6 +557,31 @@ async function buildProductCategoryLookup() {
   return map;
 }
 
+function resolveItemCategory(item, prodCatMap) {
+  if (item.product_id && prodCatMap[item.product_id]) {
+    return prodCatMap[item.product_id];
+  }
+  // Fallback auto-mapping untuk item lama yang produknya sudah terlanjur dihapus sebelum fitur soft-delete
+  const n = String(item.product_name || '').trim().toLowerCase();
+  let guessed = null;
+  if (n.includes('hydrogel') || n.includes('hidrogel') || n.includes('vivan bening')) {
+    guessed = 'hydrogel';
+  } else if (n.startsWith('vcr ') || n.includes('voucher')) {
+    guessed = 'voucher';
+  } else if (n.startsWith('sp ')) {
+    guessed = 'kartu perdana';
+  } else if (n.includes('tempered') || n.startsWith('tg ') || n.includes(' tg')) {
+    guessed = 'tempered glass';
+  } else if (n.includes('flashdisk') || n.includes('mmc') || n.includes('adaptor') || n.includes('kabel') || n.includes('charger')) {
+    guessed = 'aksesoris';
+  }
+  if (guessed) {
+    const cat = allCategories.find(c => (c.name || '').toLowerCase() === guessed);
+    if (cat) return { category_id: cat.id, category_name: cat.name };
+  }
+  return { category_id: null, category_name: 'Tanpa Kategori' };
+}
+
 function setPreset(preset) {
   const now = new Date();
   let from = '', to = '';
@@ -616,9 +641,7 @@ async function loadTransactionsTable(from = '', to = '') {
       const ids = rawData.map(t => t.id);
       const items = await db.getTransactionItemsBatch(ids);
       items.forEach(item => {
-        const meta = (item.product_id && prodCatMap[item.product_id])
-          ? prodCatMap[item.product_id]
-          : { category_id: null, category_name: 'Tanpa Kategori' };
+        const meta = resolveItemCategory(item, prodCatMap);
         const enriched = Object.assign({}, item, meta);
         if (!transItemsRawMap[item.transaction_id]) transItemsRawMap[item.transaction_id] = [];
         transItemsRawMap[item.transaction_id].push(enriched);
@@ -901,9 +924,7 @@ async function exportSalesXLS() {
     const prodCatMap = await buildProductCategoryLookup();
     const rawItems = await db.getTransactionItemsBatch(rawData.map(t => t.id));
     const allEnrichedItems = rawItems.map(it => {
-      const meta = (it.product_id && prodCatMap[it.product_id])
-        ? prodCatMap[it.product_id]
-        : { category_id: null, category_name: 'Tanpa Kategori' };
+      const meta = resolveItemCategory(it, prodCatMap);
       return Object.assign({}, it, meta);
     });
 

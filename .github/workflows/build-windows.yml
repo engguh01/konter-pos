@@ -45,8 +45,8 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Soft Delete Produk (migrasi SQLite v2 otomatis): menghapus produk kini hanya menyembunyikannya dari kasir & katalog tanpa menghilangkan kategori di riwayat transaksi & laporan Excel
-            - Barcode produk yang sudah di-soft delete otomatis dilepas sehingga tetap bisa dipakai ulang untuk produk baru
+            - Soft Delete Produk (migrasi SQLite v2 otomatis): menghapus produk tidak lagi menghilangkan kategori pada riwayat transaksi & laporan Excel
+            - Auto-mapping kategori otomatis untuk item histori lama yang produknya sudah terlanjur terhapus (seperti HYDROGEL VIVAN BENING (EX), vivan bening, dan vcr ...)
           releaseDraft: false
           prerelease: false
 
