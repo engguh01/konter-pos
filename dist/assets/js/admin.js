@@ -43,15 +43,24 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // Navigation (desktop + mobile offcanvas)
+function navigateAdminPage(target) {
+  document.querySelectorAll('.nav-link[data-page]').forEach(l => l.classList.remove('active'));
+  document.querySelectorAll(`.nav-link[data-page="${target}"]`).forEach(l => l.classList.add('active'));
+  document.querySelectorAll('.admin-page').forEach(p => p.style.display = 'none');
+  const pageEl = document.getElementById('page-' + target);
+  if (pageEl) pageEl.style.display = 'block';
+  if (target === 'settings') loadSettingsPage();
+  if (target === 'reports') loadReportPreview();
+}
+
+function openReportsPage() {
+  navigateAdminPage('reports');
+}
+
 document.querySelectorAll('.nav-link[data-page]').forEach(link => {
   link.addEventListener('click', function (e) {
     e.preventDefault();
-    const target = this.dataset.page;
-    document.querySelectorAll('.nav-link[data-page]').forEach(l => l.classList.remove('active'));
-    document.querySelectorAll(`.nav-link[data-page="${target}"]`).forEach(l => l.classList.add('active'));
-    document.querySelectorAll('.admin-page').forEach(p => p.style.display = 'none');
-    document.getElementById('page-' + target).style.display = 'block';
-    if (target === 'settings') loadSettingsPage();
+    navigateAdminPage(this.dataset.page);
   });
 });
 
@@ -621,7 +630,6 @@ function resetTransFilter() {
   document.getElementById('filterTo').value = '';
   const catSel = document.getElementById('transCategoryFilter');
   if (catSel) catSel.value = 'all';
-  document.getElementById('transSearch').value = '';
   applyDateFilter();
 }
 
@@ -630,24 +638,18 @@ function applyDateFilter() {
   currentFilterTo = document.getElementById('filterTo').value;
   const catSel = document.getElementById('transCategoryFilter');
   currentFilterCategory = catSel ? catSel.value : 'all';
-  loadTransactionsTable(currentFilterFrom, currentFilterTo);
+  loadReportPreview();
 }
 
-async function loadTransactionsTable(from = '', to = '') {
+async function loadTransactionsTable() {
   try {
-    const catInfo = getSelectedCategoryInfo();
-    currentFilterCategory = String(catInfo.id);
-
-    const rawData = from || to
-      ? await db.getTransactionsByDate(from, to, 1000)
-      : await db.getTransactions(200);
-
+    const data = await db.getTransactions(500);
     const prodCatMap = await buildProductCategoryLookup();
     transItemsMap = {};
     transItemsRawMap = {};
 
-    if (rawData.length > 0) {
-      const ids = rawData.map(t => t.id);
+    if (data.length > 0) {
+      const ids = data.map(t => t.id);
       const items = await db.getTransactionItemsBatch(ids);
       items.forEach(item => {
         const meta = resolveItemCategory(item, prodCatMap);
@@ -655,62 +657,196 @@ async function loadTransactionsTable(from = '', to = '') {
         if (!transItemsRawMap[item.transaction_id]) transItemsRawMap[item.transaction_id] = [];
         transItemsRawMap[item.transaction_id].push(enriched);
       });
-    }
-
-    let data = rawData;
-    if (catInfo.id !== 'all') {
-      data = rawData.filter(t => {
+      data.forEach(t => {
         const list = transItemsRawMap[t.id] || [];
-        return list.some(it => it.category_id === catInfo.id);
+        transItemsMap[t.id] = list.map(it => it.note ? `${it.product_name} (${it.note})` : it.product_name);
       });
-    }
-
-    data.forEach(t => {
-      const list = transItemsRawMap[t.id] || [];
-      const shown = catInfo.id === 'all' ? list : list.filter(it => it.category_id === catInfo.id);
-      transItemsMap[t.id] = shown.map(it => it.note ? `${it.product_name} (${it.note})` : it.product_name);
-    });
-
-    const completed = data.filter(t => t.status === 'completed');
-    if (catInfo.id === 'all') {
-      const totalOmset = completed.reduce((s, t) => s + t.total_amount, 0);
-      document.getElementById('filterSummary').textContent =
-        completed.length ? `${completed.length} transaksi | Omset: ${formatRupiah(totalOmset)}` : '';
-    } else {
-      let catOmset = 0;
-      let catQty = 0;
-      let catProfit = 0;
-      let hasCost = false;
-      completed.forEach(t => {
-        (transItemsRawMap[t.id] || []).forEach(it => {
-          if (it.category_id === catInfo.id) {
-            catOmset += it.subtotal;
-            catQty += it.quantity;
-            if (it.cost_price !== null && it.cost_price !== undefined) {
-              catProfit += (it.price - it.cost_price) * it.quantity;
-              hasCost = true;
-            }
-          }
-        });
-      });
-      document.getElementById('filterSummary').textContent = completed.length
-        ? `${catInfo.name}: ${catQty} item (${completed.length} trx) | Omset: ${formatRupiah(catOmset)}${hasCost ? ' | Est. Laba: ' + formatRupiah(catProfit) : ''}`
-        : `Tidak ada transaksi kategori ${catInfo.name}`;
     }
 
     allTransactions = data;
-
-    if (from || to || catInfo.id !== 'all') {
-      transSearchTerm = document.getElementById('transSearch').value.trim().toLowerCase();
-    } else {
-      document.getElementById('transSearch').value = '';
-      transSearchTerm = '';
-    }
     transPage = 1;
     renderTransactionsTable();
   } catch (err) {
     console.error('Load transactions error:', err);
   }
+}
+
+// ===================== LAPORAN TRANSAKSI (PREVIEW SUMMARY) =====================
+let reportPreviewItems = [];
+let repItemPage = 1;
+const REP_ITEMS_PER_PAGE = 20;
+
+async function loadReportPreview() {
+  try {
+    const from = (document.getElementById('filterFrom')?.value || '').trim();
+    const to = (document.getElementById('filterTo')?.value || '').trim();
+    currentFilterFrom = from;
+    currentFilterTo = to;
+    const catInfo = getSelectedCategoryInfo();
+    currentFilterCategory = String(catInfo.id);
+
+    const rawData = (from || to)
+      ? await db.getTransactionsByDate(from, to, 5000)
+      : await db.getTransactions(5000);
+
+    const prodCatMap = await buildProductCategoryLookup();
+    const txById = {};
+    rawData.forEach(t => { txById[t.id] = t; });
+
+    const rawItems = rawData.length ? await db.getTransactionItemsBatch(rawData.map(t => t.id)) : [];
+    const allEnriched = rawItems.map(it => Object.assign({}, it, resolveItemCategory(it, prodCatMap)));
+
+    const filteredItems = catInfo.id === 'all'
+      ? allEnriched
+      : allEnriched.filter(it => it.category_id === catInfo.id);
+
+    const txIdsWithCat = new Set(filteredItems.map(it => it.transaction_id));
+    const data = catInfo.id === 'all' ? rawData : rawData.filter(t => txIdsWithCat.has(t.id));
+
+    const completed = data.filter(t => t.status === 'completed');
+    const refunded = data.filter(t => t.status === 'refunded');
+    const completedIds = new Set(completed.map(t => t.id));
+    const compItems = filteredItems.filter(it => completedIds.has(it.transaction_id));
+
+    const totalOmset = catInfo.id === 'all'
+      ? completed.reduce((s, t) => s + t.total_amount, 0)
+      : compItems.reduce((s, it) => s + it.subtotal, 0);
+    const totalQty = compItems.reduce((s, it) => s + it.quantity, 0);
+
+    let estProfit = 0;
+    let hasCost = false;
+    compItems.forEach(it => {
+      if (it.cost_price !== null && it.cost_price !== undefined) {
+        estProfit += (it.price - it.cost_price) * it.quantity;
+        hasCost = true;
+      }
+    });
+
+    let tunaiCount = 0, tunaiTotal = 0, qrisCount = 0, qrisTotal = 0;
+    if (catInfo.id === 'all') {
+      completed.forEach(t => {
+        if ((t.payment_method || 'tunai') === 'tunai') { tunaiCount++; tunaiTotal += t.total_amount; }
+        else { qrisCount++; qrisTotal += t.total_amount; }
+      });
+    } else {
+      compItems.forEach(it => {
+        const pm = (txById[it.transaction_id]?.payment_method || 'tunai').toLowerCase();
+        if (pm === 'tunai') { tunaiCount += it.quantity; tunaiTotal += it.subtotal; }
+        else { qrisCount += it.quantity; qrisTotal += it.subtotal; }
+      });
+    }
+
+    const periodeText = from && to ? `${from} s/d ${to}` : from ? `Dari ${from}` : to ? `Sampai ${to}` : 'Semua Periode';
+    document.getElementById('repPeriodeBadge').textContent = `${periodeText} • ${catInfo.name}`;
+    document.getElementById('filterSummary').textContent = refunded.length ? `Refund: ${refunded.length} trx` : '';
+
+    document.getElementById('repLabelOmset').textContent = catInfo.id === 'all' ? 'Total Omset' : `Omset ${catInfo.name}`;
+    document.getElementById('repOmset').textContent = formatRupiah(totalOmset);
+    document.getElementById('repProfit').textContent = hasCost ? `Est. Laba: ${formatRupiah(estProfit)}` : 'Modal belum diisi';
+    document.getElementById('repCount').textContent = `${completed.length} trx`;
+    document.getElementById('repQty').textContent = `${totalQty} item terjual`;
+    document.getElementById('repTunai').textContent = formatRupiah(tunaiTotal);
+    document.getElementById('repTunaiSub').textContent = catInfo.id === 'all' ? `${tunaiCount} transaksi` : `${tunaiCount} item`;
+    document.getElementById('repQris').textContent = formatRupiah(qrisTotal);
+    document.getElementById('repQrisSub').textContent = catInfo.id === 'all' ? `${qrisCount} transaksi` : `${qrisCount} item`;
+
+    // Render Rekap Per Kategori
+    const allCompIds = new Set(rawData.filter(t => t.status === 'completed').map(t => t.id));
+    const rekapMap = {};
+    (catInfo.id === 'all' ? allEnriched : filteredItems).forEach(it => {
+      if (!allCompIds.has(it.transaction_id)) return;
+      const cName = it.category_name || 'Tanpa Kategori';
+      if (!rekapMap[cName]) rekapMap[cName] = { id: it.category_id, qty: 0, omset: 0, tunai: 0, qris: 0, laba: 0, hasCost: false };
+      rekapMap[cName].qty += it.quantity;
+      rekapMap[cName].omset += it.subtotal;
+      const pm = (txById[it.transaction_id]?.payment_method || 'tunai').toLowerCase();
+      if (pm === 'tunai') rekapMap[cName].tunai += it.subtotal;
+      else rekapMap[cName].qris += it.subtotal;
+      if (it.cost_price !== null && it.cost_price !== undefined) {
+        rekapMap[cName].laba += (it.price - it.cost_price) * it.quantity;
+        rekapMap[cName].hasCost = true;
+      }
+    });
+
+    const rekapBody = document.getElementById('reportRekapBody');
+    const rekapKeys = Object.keys(rekapMap).sort((a, b) => rekapMap[b].omset - rekapMap[a].omset);
+    if (!rekapKeys.length) {
+      rekapBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Tidak ada data penjualan pada filter ini</td></tr>';
+    } else {
+      rekapBody.innerHTML = rekapKeys.map(name => {
+        const r = rekapMap[name];
+        const clickable = r.id ? `style="cursor:pointer;" onclick="filterReportByCategory(${r.id})"` : '';
+        return `<tr ${clickable}>
+          <td class="fw-semibold">${escapeHtml(name)}</td>
+          <td>${r.qty}</td>
+          <td class="fw-bold">${formatRupiah(r.omset)}</td>
+          <td>${formatRupiah(r.tunai)}</td>
+          <td>${formatRupiah(r.qris)}</td>
+          <td>${r.hasCost ? formatRupiah(r.laba) : '<span class="text-muted">-</span>'}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    // Prepare Preview Detail Items (terbaru duluan)
+    reportPreviewItems = compItems.map(it => {
+      const t = txById[it.transaction_id] || {};
+      return {
+        tx_id: it.transaction_id,
+        created_at: t.created_at || '',
+        payment_method: t.payment_method || 'tunai',
+        category_name: it.category_name || 'Tanpa Kategori',
+        product_name: it.product_name,
+        note: it.note || '',
+        quantity: it.quantity,
+        subtotal: it.subtotal
+      };
+    }).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+
+    repItemPage = 1;
+    renderReportItemsTable();
+  } catch (err) {
+    console.error('Load report preview error:', err);
+  }
+}
+
+function filterReportByCategory(catId) {
+  const sel = document.getElementById('transCategoryFilter');
+  if (sel) {
+    sel.value = String(catId);
+    applyDateFilter();
+  }
+}
+
+function renderReportItemsTable() {
+  const totalItems = reportPreviewItems.length;
+  const totalPages = Math.ceil(totalItems / REP_ITEMS_PER_PAGE) || 1;
+  if (repItemPage > totalPages) repItemPage = totalPages;
+  const start = (repItemPage - 1) * REP_ITEMS_PER_PAGE;
+  const pageData = reportPreviewItems.slice(start, start + REP_ITEMS_PER_PAGE);
+
+  const tbody = document.getElementById('reportItemsBody');
+  if (!pageData.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">Belum ada item terjual</td></tr>';
+  } else {
+    tbody.innerHTML = pageData.map(it => `<tr>
+      <td>#${String(it.tx_id).padStart(6, '0')}</td>
+      <td>${it.created_at ? new Date(it.created_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-'}</td>
+      <td><span class="badge bg-light text-dark border">${escapeHtml(it.category_name)}</span></td>
+      <td>
+        ${escapeHtml(it.product_name)}
+        ${it.note ? `<div class="small text-primary"><i class="bi bi-phone"></i> ${escapeHtml(it.note)}</div>` : ''}
+      </td>
+      <td>${it.quantity}</td>
+      <td class="fw-semibold">${formatRupiah(it.subtotal)}</td>
+      <td><span class="badge bg-${it.payment_method === 'tunai' ? 'info' : 'dark'}">${it.payment_method.toUpperCase()}</span></td>
+    </tr>`).join('');
+  }
+  renderPaginationBar('repItem', repItemPage, totalPages, totalItems, 'changeRepItemPage');
+}
+
+function changeRepItemPage(page) {
+  repItemPage = page;
+  renderReportItemsTable();
 }
 
 function initTableSorts() {

@@ -24,9 +24,15 @@
         <a class="nav-link" data-page="products" href="#">
           <i class="bi bi-box-seam"></i> Produk
         </a>
-        <a class="nav-link" data-page="transactions" href="#">
-          <i class="bi bi-receipt"></i> Transaksi
-        </a>
+        <div class="nav-group-label"><i class="bi bi-receipt"></i> Transaksi</div>
+        <div class="nav-sub-group">
+          <a class="nav-link nav-sub-link" data-page="transactions" href="#">
+            <i class="bi bi-list-ul"></i> Daftar Transaksi
+          </a>
+          <a class="nav-link nav-sub-link" data-page="reports" href="#">
+            <i class="bi bi-bar-chart-line"></i> Laporan Transaksi
+          </a>
+        </div>
         <a class="nav-link" data-page="import" href="#">
           <i class="bi bi-upload"></i> Impor CSV
         </a>
@@ -74,9 +80,15 @@
           <a class="nav-link" data-page="products" href="#" onclick="closeMobileSidebar()">
             <i class="bi bi-box-seam"></i> Produk
           </a>
-          <a class="nav-link" data-page="transactions" href="#" onclick="closeMobileSidebar()">
-            <i class="bi bi-receipt"></i> Transaksi
-          </a>
+          <div class="nav-group-label"><i class="bi bi-receipt"></i> Transaksi</div>
+          <div class="nav-sub-group">
+            <a class="nav-link nav-sub-link" data-page="transactions" href="#" onclick="closeMobileSidebar()">
+              <i class="bi bi-list-ul"></i> Daftar Transaksi
+            </a>
+            <a class="nav-link nav-sub-link" data-page="reports" href="#" onclick="closeMobileSidebar()">
+              <i class="bi bi-bar-chart-line"></i> Laporan Transaksi
+            </a>
+          </div>
           <a class="nav-link" data-page="import" href="#" onclick="closeMobileSidebar()">
             <i class="bi bi-upload"></i> Impor CSV
           </a>
@@ -216,55 +228,19 @@
         </div>
       </div>
 
-      <!-- Transactions Page -->
+      <!-- Transactions Page (Daftar Transaksi) -->
       <div id="page-transactions" class="admin-page" style="display:none;">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-          <h4 class="page-title mb-0"><i class="bi bi-receipt"></i> Transaksi</h4>
-        </div>
-
-        <!-- Date Filter -->
-        <div class="card mb-3">
-          <div class="card-body py-2">
-            <div class="row g-2 align-items-end">
-              <div class="col-6 col-sm-auto">
-                <label class="form-label small mb-1">Dari</label>
-                <input type="date" id="filterFrom" class="form-control form-control-sm" onchange="applyDateFilter()">
-              </div>
-              <div class="col-6 col-sm-auto">
-                <label class="form-label small mb-1">Sampai</label>
-                <input type="date" id="filterTo" class="form-control form-control-sm" onchange="applyDateFilter()">
-              </div>
-              <div class="col-12 col-sm-auto">
-                <label class="form-label small mb-1">Kategori</label>
-                <select id="transCategoryFilter" class="form-select form-select-sm" style="min-width:155px;" onchange="applyDateFilter()">
-                  <option value="all">Semua Kategori</option>
-                </select>
-              </div>
-              <div class="col-12 col-sm-auto">
-                <div class="d-flex flex-wrap gap-1 mt-1">
-                  <button class="btn btn-sm btn-outline-primary" onclick="setPreset('today')">Hari Ini</button>
-                  <button class="btn btn-sm btn-outline-primary" onclick="setPreset('week')">Minggu Ini</button>
-                  <button class="btn btn-sm btn-outline-primary" onclick="setPreset('month')">Bulan Ini</button>
-                  <button class="btn btn-sm btn-outline-primary" onclick="setPreset('lastmonth')">Bulan Lalu</button>
-                  <button class="btn btn-sm btn-outline-secondary" onclick="resetTransFilter()" title="Tampilkan semua transaksi">Reset</button>
-                </div>
-              </div>
-              <div class="col-12 col-sm text-end ms-auto">
-                <div class="d-flex gap-2 justify-content-end align-items-end flex-wrap">
-                  <span class="small text-muted align-self-end" id="filterSummary"></span>
-                  <button class="btn btn-sm btn-success" onclick="exportSalesXLS()">
-                    <i class="bi bi-file-earmark-excel"></i> Ekspor XLS
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
+          <h4 class="page-title mb-0"><i class="bi bi-list-ul"></i> Daftar Transaksi</h4>
+          <button class="btn btn-sm btn-outline-primary" onclick="openReportsPage()">
+            <i class="bi bi-bar-chart-line"></i> Buka Laporan & Ekspor
+          </button>
         </div>
 
         <div class="card">
           <div class="card-body p-0">
             <div class="d-flex align-items-center p-2 ps-3">
-              <input type="text" id="transSearch" class="form-control form-control-sm" style="max-width:220px;" placeholder="Cari..." oninput="renderTransactionsTable()">
+              <input type="text" id="transSearch" class="form-control form-control-sm" style="max-width:260px;" placeholder="Cari produk, tipe HP, kasir, metode..." oninput="renderTransactionsTable()">
               <span class="ms-auto small text-muted" id="transPaginationInfo"></span>
             </div>
             <div class="table-responsive">
@@ -288,6 +264,137 @@
             <div class="d-flex justify-content-between align-items-center p-2 border-top" id="transPaginationBottom">
               <span class="small text-muted" id="transSummary"></span>
               <div class="btn-group btn-group-sm" id="transPaginationBtns"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reports Page (Laporan Transaksi & Preview Summary) -->
+      <div id="page-reports" class="admin-page" style="display:none;">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+          <h4 class="page-title mb-0"><i class="bi bi-bar-chart-line"></i> Laporan Transaksi</h4>
+          <button class="btn btn-sm btn-success" onclick="exportSalesXLS()">
+            <i class="bi bi-file-earmark-excel"></i> Ekspor XLS
+          </button>
+        </div>
+
+        <!-- Report Filter Bar -->
+        <div class="card mb-3">
+          <div class="card-body py-2">
+            <div class="row g-2 align-items-end">
+              <div class="col-6 col-sm-auto">
+                <label class="form-label small mb-1">Dari</label>
+                <input type="date" id="filterFrom" class="form-control form-control-sm" onchange="applyDateFilter()">
+              </div>
+              <div class="col-6 col-sm-auto">
+                <label class="form-label small mb-1">Sampai</label>
+                <input type="date" id="filterTo" class="form-control form-control-sm" onchange="applyDateFilter()">
+              </div>
+              <div class="col-12 col-sm-auto">
+                <label class="form-label small mb-1">Kategori</label>
+                <select id="transCategoryFilter" class="form-select form-select-sm" style="min-width:160px;" onchange="applyDateFilter()">
+                  <option value="all">Semua Kategori</option>
+                </select>
+              </div>
+              <div class="col-12 col-sm-auto">
+                <div class="d-flex flex-wrap gap-1 mt-1">
+                  <button class="btn btn-sm btn-outline-primary" onclick="setPreset('today')">Hari Ini</button>
+                  <button class="btn btn-sm btn-outline-primary" onclick="setPreset('week')">Minggu Ini</button>
+                  <button class="btn btn-sm btn-outline-primary" onclick="setPreset('month')">Bulan Ini</button>
+                  <button class="btn btn-sm btn-outline-primary" onclick="setPreset('lastmonth')">Bulan Lalu</button>
+                  <button class="btn btn-sm btn-outline-secondary" onclick="resetTransFilter()" title="Tampilkan semua data">Semua</button>
+                </div>
+              </div>
+              <div class="col-12 col-sm text-end ms-auto">
+                <span class="small text-muted" id="filterSummary"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="row g-3 mb-3">
+          <div class="col-6 col-md-3">
+            <div class="stat-card" style="background:linear-gradient(135deg,#0F2744,#1a3d66);">
+              <div class="stat-label" id="repLabelOmset">Total Omset</div>
+              <div class="stat-value" id="repOmset">Rp0</div>
+              <div class="small opacity-75 mt-1" id="repProfit"></div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="stat-card" style="background:linear-gradient(135deg,#198754,#157347);">
+              <div class="stat-label">Transaksi & Item</div>
+              <div class="stat-value" id="repCount">0 trx</div>
+              <div class="small opacity-75 mt-1" id="repQty">0 item terjual</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="stat-card" style="background:linear-gradient(135deg,#0dcaf0,#0aa2c0);">
+              <div class="stat-label">Pembayaran Tunai</div>
+              <div class="stat-value" id="repTunai">Rp0</div>
+              <div class="small opacity-75 mt-1" id="repTunaiSub">0 trx</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="stat-card" style="background:linear-gradient(135deg,#FF6B00,#d95b00);">
+              <div class="stat-label">Pembayaran QRIS</div>
+              <div class="stat-value" id="repQris">Rp0</div>
+              <div class="small opacity-75 mt-1" id="repQrisSub">0 trx</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rekap Per Kategori -->
+        <div class="card mb-3">
+          <div class="card-header d-flex justify-content-between align-items-center py-2">
+            <span class="fw-bold small"><i class="bi bi-pie-chart"></i> Rekap Per Kategori</span>
+            <span class="small text-muted" id="repPeriodeBadge">Semua Periode</span>
+          </div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-naga table-sm mb-0">
+                <thead>
+                  <tr>
+                    <th>Kategori</th>
+                    <th>Qty</th>
+                    <th>Total Omset</th>
+                    <th>Tunai</th>
+                    <th>QRIS</th>
+                    <th>Est. Laba</th>
+                  </tr>
+                </thead>
+                <tbody id="reportRekapBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Preview Detail Item Terjual -->
+        <div class="card">
+          <div class="card-header d-flex justify-content-between align-items-center py-2">
+            <span class="fw-bold small"><i class="bi bi-table"></i> Preview Item Terjual</span>
+            <span class="small text-muted" id="repItemPaginationInfo"></span>
+          </div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-naga table-sm mb-0">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Tanggal</th>
+                    <th>Kategori</th>
+                    <th>Produk</th>
+                    <th>Qty</th>
+                    <th>Subtotal</th>
+                    <th>Metode</th>
+                  </tr>
+                </thead>
+                <tbody id="reportItemsBody"></tbody>
+              </table>
+            </div>
+            <div class="d-flex justify-content-between align-items-center p-2 border-top">
+              <span class="small text-muted" id="repItemSummary"></span>
+              <div class="btn-group btn-group-sm" id="repItemPaginationBtns"></div>
             </div>
           </div>
         </div>
