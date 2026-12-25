@@ -45,8 +45,8 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Soft Delete Produk (migrasi SQLite v2 otomatis): menghapus produk tidak lagi menghilangkan kategori pada riwayat transaksi & laporan Excel
-            - Auto-mapping kategori otomatis untuk item histori lama yang produknya sudah terlanjur terhapus (seperti HYDROGEL VIVAN BENING (EX), vivan bening, dan vcr ...)
+            - Ringkasan metode pembayaran (Tunai & QRIS) kini tampil di setiap tab laporan per kategori dan di tabel Rekap Kategori Excel
+            - Soft Delete Produk (migrasi SQLite v2 otomatis) + auto-mapping kategori untuk item histori lama yang terlanjur dihapus
           releaseDraft: false
           prerelease: false
 

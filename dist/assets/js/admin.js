@@ -950,18 +950,33 @@ async function exportSalesXLS() {
     const completed = data.filter(t => t.status === 'completed');
     const refunded = data.filter(t => t.status === 'refunded');
     const completedIds = new Set(completed.map(t => t.id));
+    const txById = {};
+    rawData.forEach(t => { txById[t.id] = t; });
 
+    const completedFilteredItems = filteredItems.filter(it => completedIds.has(it.transaction_id));
     const totalOmset = catInfo.id === 'all'
       ? completed.reduce((s, t) => s + t.total_amount, 0)
-      : filteredItems.filter(it => completedIds.has(it.transaction_id)).reduce((s, it) => s + it.subtotal, 0);
-    const totalQty = filteredItems.filter(it => completedIds.has(it.transaction_id)).reduce((s, it) => s + it.quantity, 0);
+      : completedFilteredItems.reduce((s, it) => s + it.subtotal, 0);
+    const totalQty = completedFilteredItems.reduce((s, it) => s + it.quantity, 0);
     const totalDiskon = completed.reduce((s, t) => s + t.discount, 0);
     const count = completed.length;
     const avg = count ? Math.round(totalOmset / count) : 0;
     const tunaiTrans = completed.filter(t => t.payment_method === 'tunai');
     const qrisTrans = completed.filter(t => t.payment_method === 'qris');
-    const tunaiTotal = tunaiTrans.reduce((s, t) => s + t.total_amount, 0);
-    const qrisTotal = qrisTrans.reduce((s, t) => s + t.total_amount, 0);
+    let tunaiCount, tunaiTotal, qrisCount, qrisTotal;
+    if (catInfo.id === 'all') {
+      tunaiCount = tunaiTrans.length;
+      tunaiTotal = tunaiTrans.reduce((s, t) => s + t.total_amount, 0);
+      qrisCount = qrisTrans.length;
+      qrisTotal = qrisTrans.reduce((s, t) => s + t.total_amount, 0);
+    } else {
+      const tunaiItems = completedFilteredItems.filter(it => (txById[it.transaction_id]?.payment_method || 'tunai') === 'tunai');
+      const qrisItems = completedFilteredItems.filter(it => (txById[it.transaction_id]?.payment_method || 'tunai') === 'qris');
+      tunaiCount = tunaiItems.reduce((s, it) => s + it.quantity, 0);
+      tunaiTotal = tunaiItems.reduce((s, it) => s + it.subtotal, 0);
+      qrisCount = qrisItems.reduce((s, it) => s + it.quantity, 0);
+      qrisTotal = qrisItems.reduce((s, it) => s + it.subtotal, 0);
+    }
     const refundTotal = refunded.reduce((s, t) => s + t.total_amount, 0);
 
     let estProfit = 0;
@@ -992,9 +1007,9 @@ async function exportSalesXLS() {
       ['Total Transaksi', count],
       ['Rata-rata per Transaksi', avg],
       ['Total Diskon (transaksi)', totalDiskon],
-      ['Tunai (total struk)', tunaiTrans.length + '/' + tunaiTotal],
-      ['QRIS (total struk)', qrisTrans.length + '/' + qrisTotal],
-      ['Refund', refunded.length + '/' + refundTotal],
+      [catInfo.id === 'all' ? 'Tunai (trx / Rp)' : `Tunai ${catInfo.name} (qty / Rp)`, tunaiCount + ' / ' + tunaiTotal],
+      [catInfo.id === 'all' ? 'QRIS (trx / Rp)' : `QRIS ${catInfo.name} (qty / Rp)`, qrisCount + ' / ' + qrisTotal],
+      ['Refund', refunded.length + ' / ' + refundTotal],
       [],
       ['DETAIL TRANSAKSI'],
       [],
@@ -1009,9 +1024,6 @@ async function exportSalesXLS() {
       'Diskon', 'Bayar', 'Kembali', 'Metode', 'Kasir', 'Status', 'Tanggal'
     ];
     XLSX.utils.sheet_add_aoa(ws, [headers], { origin: { r: 18, c: 0 } });
-
-    const txById = {};
-    data.forEach(t => { txById[t.id] = t; });
 
     const rows = data.map(t => {
       const txItems = itemsByTx[t.id] || [];
@@ -1077,22 +1089,25 @@ async function exportSalesXLS() {
     rekapSource.forEach(it => {
       if (!allCompletedIds.has(it.transaction_id)) return;
       const cName = it.category_name || 'Tanpa Kategori';
-      if (!rekapMap[cName]) rekapMap[cName] = { qty: 0, omset: 0, modal: 0, laba: 0, hasCost: false };
+      if (!rekapMap[cName]) rekapMap[cName] = { qty: 0, omset: 0, tunai: 0, qris: 0, modal: 0, laba: 0, hasCost: false };
       rekapMap[cName].qty += it.quantity;
       rekapMap[cName].omset += it.subtotal;
+      const pm = (txById[it.transaction_id]?.payment_method || 'tunai').toLowerCase();
+      if (pm === 'tunai') rekapMap[cName].tunai += it.subtotal;
+      else rekapMap[cName].qris += it.subtotal;
       if (it.cost_price !== null && it.cost_price !== undefined) {
         rekapMap[cName].modal += it.cost_price * it.quantity;
         rekapMap[cName].laba += (it.price - it.cost_price) * it.quantity;
         rekapMap[cName].hasCost = true;
       }
     });
-    const rekapHeaders = ['Kategori', 'Total Qty Terjual', 'Total Omset', 'Total Modal (Tercatat)', 'Estimasi Laba'];
+    const rekapHeaders = ['Kategori', 'Total Qty Terjual', 'Total Omset', 'Omset Tunai', 'Omset QRIS', 'Total Modal (Tercatat)', 'Estimasi Laba'];
     const rekapRows = Object.keys(rekapMap).sort().map(name => {
       const r = rekapMap[name];
-      return [name, r.qty, r.omset, r.hasCost ? r.modal : '', r.hasCost ? r.laba : ''];
+      return [name, r.qty, r.omset, r.tunai, r.qris, r.hasCost ? r.modal : '', r.hasCost ? r.laba : ''];
     });
     const wsRekap = XLSX.utils.aoa_to_sheet([rekapHeaders, ...rekapRows]);
-    wsRekap['!cols'] = [{ wch: 20 }, { wch: 18 }, { wch: 16 }, { wch: 22 }, { wch: 16 }];
+    wsRekap['!cols'] = [{ wch: 20 }, { wch: 18 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 22 }, { wch: 16 }];
 
     const wb = XLSX.utils.book_new();
     const usedSheetNames = new Set(['penjualan', 'detail item', 'rekap kategori']);
@@ -1115,10 +1130,17 @@ async function exportSalesXLS() {
         const compList = list.filter(it => allCompletedIds.has(it.transaction_id));
         const cQty = compList.reduce((s, it) => s + it.quantity, 0);
         const cOmset = compList.reduce((s, it) => s + it.subtotal, 0);
-        let cModal = 0;
-        let cLaba = 0;
-        let cHasCost = false;
+        let cTunaiQty = 0, cTunaiTotal = 0, cQrisQty = 0, cQrisTotal = 0;
+        let cModal = 0, cLaba = 0, cHasCost = false;
         compList.forEach(it => {
+          const pm = (txById[it.transaction_id]?.payment_method || 'tunai').toLowerCase();
+          if (pm === 'tunai') {
+            cTunaiQty += it.quantity;
+            cTunaiTotal += it.subtotal;
+          } else {
+            cQrisQty += it.quantity;
+            cQrisTotal += it.subtotal;
+          }
           if (it.cost_price !== null && it.cost_price !== undefined) {
             cModal += it.cost_price * it.quantity;
             cLaba += (it.price - it.cost_price) * it.quantity;
@@ -1133,6 +1155,8 @@ async function exportSalesXLS() {
           [],
           ['Total Qty Terjual', cQty],
           ['Total Omset', cOmset],
+          ['Tunai (qty / Rp)', `${cTunaiQty} / ${cTunaiTotal}`],
+          ['QRIS (qty / Rp)', `${cQrisQty} / ${cQrisTotal}`],
           ['Total Modal (Tercatat)', cHasCost ? cModal : 'Belum ada data modal'],
           ['Estimasi Laba', cHasCost ? cLaba : 'Belum ada data modal'],
           [],
@@ -1160,7 +1184,7 @@ async function exportSalesXLS() {
             (t.payment_method || '').toUpperCase()
           ];
         });
-        XLSX.utils.sheet_add_aoa(wsCat, cRows, { origin: { r: 9, c: 0 } });
+        XLSX.utils.sheet_add_aoa(wsCat, cRows, { origin: { r: 11, c: 0 } });
         wsCat['!cols'] = [
           { wch: 14 }, { wch: 22 }, { wch: 11 }, { wch: 30 }, { wch: 18 },
           { wch: 6 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 10 }
