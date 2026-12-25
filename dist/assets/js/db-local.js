@@ -439,7 +439,7 @@ const db = {
   },
 
   // ── Products ──
-  async getProducts(search, categoryId) {
+  async getProducts(search, categoryId, includeDeleted) {
     const [cats, logsMap] = await Promise.all([
       db.getCategories(),
       db.getAllDeviceLogsMap()
@@ -449,9 +449,14 @@ const db = {
 
     let all;
     if (isTauriEnv()) {
-      all = await sqlSelect('SELECT * FROM products ORDER BY name COLLATE NOCASE ASC');
+      all = includeDeleted
+        ? await sqlSelect('SELECT * FROM products ORDER BY name COLLATE NOCASE ASC')
+        : await sqlSelect('SELECT * FROM products WHERE COALESCE(is_deleted, 0) = 0 ORDER BY name COLLATE NOCASE ASC');
     } else {
       all = await idbGetAll('products');
+      if (!includeDeleted) {
+        all = all.filter(p => !p.is_deleted);
+      }
       all.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'id'));
     }
 
@@ -599,13 +604,19 @@ const db = {
   },
 
   async deleteProduct(id) {
+    const now = localNowISO();
     if (isTauriEnv()) {
-      await sqlExecute('DELETE FROM products WHERE id = $1', [id]);
+      // Soft delete: sembunyikan dari POS & katalog, tapi jaga relasi kategori di riwayat transaksi
+      await sqlExecute('UPDATE products SET is_deleted = 1, barcode = NULL, updated_at = $1 WHERE id = $2', [now, id]);
       return true;
     }
-    const logs = await idbGetAllByIndex('product_device_logs', 'idx_product_id', id);
-    for (const l of logs) await idbDeleteOne('product_device_logs', l.id);
-    await idbDeleteOne('products', id);
+    const existing = await idbGetOne('products', id);
+    if (existing) {
+      existing.is_deleted = 1;
+      existing.barcode = null;
+      existing.updated_at = now;
+      await idbPutOne('products', existing);
+    }
     return true;
   },
 

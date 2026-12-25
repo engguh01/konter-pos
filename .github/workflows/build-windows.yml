@@ -45,8 +45,8 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Memindahkan opsi Cetak 2 rangkap (Original + Copy) ke dalam section Printer Thermal pada halaman Pengaturan Admin
-            - Termasuk seluruh optimasi layar 1366x768 & Ekspor Excel multi-tab per kategori
+            - Soft Delete Produk (migrasi SQLite v2 otomatis): menghapus produk kini hanya menyembunyikannya dari kasir & katalog tanpa menghilangkan kategori di riwayat transaksi & laporan Excel
+            - Barcode produk yang sudah di-soft delete otomatis dilepas sehingga tetap bisa dipakai ulang untuk produk baru
           releaseDraft: false
           prerelease: false
 

@@ -480,7 +480,7 @@ async function saveProduct() {
 }
 
 async function deleteProduct(id) {
-  if (!(await showConfirm('Yakin ingin menghapus produk ini? Histori transaksi tetap aman.'))) return;
+  if (!(await showConfirm('Yakin ingin menghapus produk ini? Produk akan dihapus dari kasir, namun histori transaksi & kategorinya tetap aman.'))) return;
   try {
     await db.deleteProduct(id);
     loadProductsTable();
@@ -546,7 +546,7 @@ function getSelectedCategoryInfo() {
 }
 
 async function buildProductCategoryLookup() {
-  const prods = allProducts.length ? allProducts : await db.getProducts();
+  const prods = await db.getProducts('', 'all', true);
   const map = {};
   prods.forEach(p => {
     map[p.id] = {

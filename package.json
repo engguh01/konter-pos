@@ -1,6 +1,6 @@
 {
   "name": "konter-pos",
-  "version": "2.0.9",
+  "version": "2.0.10",
   "private": true,
   "description": "Aplikasi POS & Manajemen Stok Offline untuk Konter HP (Voucher, Tempered Glass, Hydrogel)",
   "scripts": {

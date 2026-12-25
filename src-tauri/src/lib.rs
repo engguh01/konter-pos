@@ -352,6 +352,15 @@ fn db_migrations() -> Vec<Migration> {
                 ('open_drawer', '0');
         "#,
         kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 2,
+        description: "add_product_soft_delete",
+        sql: r#"
+            ALTER TABLE products ADD COLUMN is_deleted INTEGER NOT NULL DEFAULT 0;
+            CREATE INDEX IF NOT EXISTS idx_products_deleted ON products(is_deleted);
+        "#,
+        kind: MigrationKind::Up,
     }]
 }
 
