@@ -1700,6 +1700,7 @@ async function loadSettingsPage() {
     document.getElementById('setLowStock').value = s.low_stock_threshold || '3';
     document.getElementById('setPrintCopy').checked = s.print_copy !== '0';
     document.getElementById('setPrinterMode').value = s.printer_mode || 'dialog';
+    document.getElementById('setPaperSize').value = s.paper_size || '58';
     document.getElementById('setOpenDrawer').checked = s.open_drawer === '1';
     await refreshPrintersList(s.printer_name || '');
     toggleEscposFields();
@@ -1750,6 +1751,7 @@ async function saveStoreSettings() {
       print_copy: document.getElementById('setPrintCopy').checked ? '1' : '0',
       printer_mode: printerMode,
       printer_name: printerName,
+      paper_size: document.getElementById('setPaperSize').value || '58',
       open_drawer: document.getElementById('setOpenDrawer').checked ? '1' : '0'
     });
     await loadStoreInfo();
@@ -1765,13 +1767,14 @@ async function testEscposPrinterBtn() {
   const printerName = document.getElementById('setPrinterName').value;
   const storeName = document.getElementById('setStoreName').value.trim() || STORE_INFO.name;
   const openDrawer = document.getElementById('setOpenDrawer').checked;
+  const paperSize = document.getElementById('setPaperSize').value || '58';
   if (!printerName) {
     showToast('Pilih printer Windows terlebih dahulu', 'warning');
     return;
   }
   try {
-    await db.testEscposPrinter(printerName, storeName, openDrawer);
-    showToast('Tes cetak ESC/POS berhasil dikirim ke ' + printerName, 'success');
+    await db.testEscposPrinter(printerName, storeName, openDrawer, paperSize);
+    showToast(`Tes cetak ESC/POS (${paperSize}mm) berhasil dikirim ke ${printerName}`, 'success');
   } catch (err) {
     showToast('Gagal tes printer: ' + err, 'error');
   }

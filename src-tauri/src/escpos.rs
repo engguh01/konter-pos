@@ -34,9 +34,21 @@ pub struct ReceiptPayload {
     pub print_copy: bool,
     #[serde(default)]
     pub open_drawer: bool,
+    #[serde(default = "default_paper_size")]
+    pub paper_size: String,
 }
 
-const LINE_WIDTH: usize = 32; // Standard 58mm thermal printer (Font A = 32 chars)
+fn default_paper_size() -> String {
+    "58".to_string()
+}
+
+fn line_width_for(paper_size: &str) -> usize {
+    if paper_size.trim() == "80" {
+        48 // Standard 80mm thermal printer (Font A = 48 chars)
+    } else {
+        32 // Standard 58mm thermal printer (Font A = 32 chars)
+    }
+}
 
 fn format_rp(val: i64) -> String {
     let neg = val < 0;
@@ -62,20 +74,22 @@ fn sanitize_ascii(s: &str) -> String {
         .collect()
 }
 
-fn format_lr(left: &str, right: &str) -> String {
+fn format_lr(left: &str, right: &str, line_width: usize) -> String {
     let l = sanitize_ascii(left);
     let r = sanitize_ascii(right);
-    if l.len() + r.len() + 1 <= LINE_WIDTH {
-        let spaces = LINE_WIDTH - l.len() - r.len();
+    if l.len() + r.len() + 1 <= line_width {
+        let spaces = line_width - l.len() - r.len();
         format!("{}{}{}\n", l, " ".repeat(spaces), r)
     } else {
-        let max_l = LINE_WIDTH.saturating_sub(r.len() + 1);
+        let max_l = line_width.saturating_sub(r.len() + 1);
         let truncated: String = l.chars().take(max_l).collect();
         format!("{} {}\n", truncated, r)
     }
 }
 
 fn push_receipt_body(buf: &mut Vec<u8>, p: &ReceiptPayload, is_copy: bool) {
+    let lw = line_width_for(&p.paper_size);
+
     // Initialize printer: ESC @
     buf.extend_from_slice(&[0x1B, 0x40]);
 
@@ -104,7 +118,7 @@ fn push_receipt_body(buf: &mut Vec<u8>, p: &ReceiptPayload, is_copy: bool) {
         buf.push(b'\n');
     }
 
-    let divider = format!("{}\n", "-".repeat(LINE_WIDTH));
+    let divider = format!("{}\n", "-".repeat(lw));
     buf.extend_from_slice(divider.as_bytes());
 
     buf.extend_from_slice(sanitize_ascii(&p.date_str).as_bytes());
@@ -123,24 +137,24 @@ fn push_receipt_body(buf: &mut Vec<u8>, p: &ReceiptPayload, is_copy: bool) {
         }
         let qty_price = format!("  {} x {}", item.quantity, format_rp(item.price));
         let sub_str = format_rp(item.subtotal);
-        buf.extend_from_slice(format_lr(&qty_price, &sub_str).as_bytes());
+        buf.extend_from_slice(format_lr(&qty_price, &sub_str, lw).as_bytes());
     }
 
     buf.extend_from_slice(divider.as_bytes());
-    buf.extend_from_slice(format_lr("Subtotal", &format_rp(p.subtotal)).as_bytes());
+    buf.extend_from_slice(format_lr("Subtotal", &format_rp(p.subtotal), lw).as_bytes());
     if p.discount > 0 {
-        buf.extend_from_slice(format_lr("Diskon", &format_rp(p.discount)).as_bytes());
+        buf.extend_from_slice(format_lr("Diskon", &format_rp(p.discount), lw).as_bytes());
     }
 
     // Bold TOTAL
     buf.extend_from_slice(&[0x1B, 0x45, 0x01]);
-    buf.extend_from_slice(format_lr("TOTAL", &format_rp(p.total_amount)).as_bytes());
+    buf.extend_from_slice(format_lr("TOTAL", &format_rp(p.total_amount), lw).as_bytes());
     buf.extend_from_slice(&[0x1B, 0x45, 0x00]);
 
     buf.extend_from_slice(divider.as_bytes());
     let pay_label = format!("Bayar ({})", p.payment_method.to_uppercase());
-    buf.extend_from_slice(format_lr(&pay_label, &format_rp(p.paid_amount)).as_bytes());
-    buf.extend_from_slice(format_lr("Kembali", &format_rp(p.change_amount)).as_bytes());
+    buf.extend_from_slice(format_lr(&pay_label, &format_rp(p.paid_amount), lw).as_bytes());
+    buf.extend_from_slice(format_lr("Kembali", &format_rp(p.change_amount), lw).as_bytes());
     buf.extend_from_slice(divider.as_bytes());
 
     // Center align footer
@@ -175,7 +189,10 @@ pub fn build_receipt_bytes(payload: &ReceiptPayload) -> Vec<u8> {
     buf
 }
 
-pub fn build_test_bytes(store_name: &str, open_drawer: bool) -> Vec<u8> {
+pub fn build_test_bytes(store_name: &str, open_drawer: bool, paper_size: &str) -> Vec<u8> {
+    let lw = line_width_for(paper_size);
+    let label = if paper_size.trim() == "80" { "80mm (48 kolom)" } else { "58mm (32 kolom)" };
+    let divider = format!("{}\n", "-".repeat(lw));
     let mut buf = Vec::with_capacity(256);
     if open_drawer {
         buf.extend_from_slice(&[0x1B, 0x70, 0x00, 0x19, 0xFA]);
@@ -186,11 +203,11 @@ pub fn build_test_bytes(store_name: &str, open_drawer: bool) -> Vec<u8> {
     buf.extend_from_slice(sanitize_ascii(store_name).as_bytes());
     buf.push(b'\n');
     buf.extend_from_slice(&[0x1B, 0x21, 0x00]); // Normal
-    buf.extend_from_slice(b"--------------------------------\n");
+    buf.extend_from_slice(divider.as_bytes());
     buf.extend_from_slice(b"TES PRINTER ESC/POS BERHASIL!\n");
-    buf.extend_from_slice(b"Lebar kertas: 58mm (32 kolom)\n");
+    buf.extend_from_slice(format!("Lebar kertas: {}\n", label).as_bytes());
     buf.extend_from_slice(b"Direct print tanpa dialog aktif\n");
-    buf.extend_from_slice(b"--------------------------------\n");
+    buf.extend_from_slice(divider.as_bytes());
     buf.extend_from_slice(&[0x1B, 0x64, 0x04]); // Feed 4 lines
     buf.extend_from_slice(&[0x1D, 0x56, 0x42, 0x00]); // Partial cut
     buf
@@ -375,7 +392,9 @@ pub fn test_escpos_printer(
     printer_name: String,
     store_name: String,
     open_drawer: bool,
+    paper_size: Option<String>,
 ) -> Result<(), String> {
-    let bytes = build_test_bytes(&store_name, open_drawer);
+    let size = paper_size.unwrap_or_else(|| "58".to_string());
+    let bytes = build_test_bytes(&store_name, open_drawer, &size);
     platform::send_raw_bytes(&printer_name, &bytes)
 }

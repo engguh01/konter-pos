@@ -15,6 +15,7 @@ const DEFAULT_SETTINGS = {
   low_stock_threshold: '3',
   printer_mode: 'dialog',
   printer_name: '',
+  paper_size: '58',
   open_drawer: '0',
   auto_backup_enabled: '0',
   auto_backup_dir: '',
@@ -1130,9 +1131,9 @@ const db = {
     return tauriInvoke('print_escpos_receipt', { printerName, payload });
   },
 
-  async testEscposPrinter(printerName, storeName, openDrawer) {
+  async testEscposPrinter(printerName, storeName, openDrawer, paperSize) {
     if (!isTauriEnv()) throw new Error('Tes printer ESC/POS hanya tersedia di aplikasi desktop Tauri.');
-    return tauriInvoke('test_escpos_printer', { printerName, storeName, openDrawer: !!openDrawer });
+    return tauriInvoke('test_escpos_printer', { printerName, storeName, openDrawer: !!openDrawer, paperSize: paperSize || '58' });
   },
 
   // ── Native Auto-Updater (Tauri) ──

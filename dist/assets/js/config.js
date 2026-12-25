@@ -1,6 +1,6 @@
 // KONTER POS — Konfigurasi & Helper
 
-const APP_VERSION = 'v2.0.13';
+const APP_VERSION = 'v2.0.14';
 
 // Info toko dinamis (di-load dari database settings)
 let STORE_INFO = {
@@ -13,6 +13,7 @@ let STORE_INFO = {
   lowStockThreshold: 3,
   printerMode: 'dialog',
   printerName: '',
+  paperSize: '58',
   openDrawer: false
 };
 
@@ -30,6 +31,7 @@ async function loadStoreInfo() {
         lowStockThreshold: parseInt(s.low_stock_threshold, 10) || 3,
         printerMode: s.printer_mode || 'dialog',
         printerName: s.printer_name || '',
+        paperSize: s.paper_size || '58',
         openDrawer: s.open_drawer === '1'
       };
       applyStoreBranding();

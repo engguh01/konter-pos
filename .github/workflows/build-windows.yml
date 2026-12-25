@@ -45,10 +45,7 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Tombol Uang Pas & pecahan cepat (Pas, 10rb, 20rb, 50rb, 100rb) di bawah input Jumlah Dibayar POS
-            - Tombol Reset filter tanggal & kategori di halaman Admin -> Transaksi
-            - Guard pencarian & chip kategori saat toko belum buka / masih ada shift lama
-            - Notifikasi toast peringatan stok tersisa saat klik + melebihi stok produk
+            - Pilihan ukuran kertas struk 58mm (32 kolom) dan 80mm (48 kolom) di menu Pengaturan -> Printer Thermal (berlaku untuk Direct Print ESC/POS, Dialog Print Windows, dan Download Struk PNG)
           releaseDraft: false
           prerelease: false
 

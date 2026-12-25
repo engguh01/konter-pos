@@ -11,9 +11,10 @@ function generateReceiptHTML(transaction, items, isCopy) {
     second: '2-digit'
   });
 
+  const maxNameLen = STORE_INFO.paperSize === '80' ? 40 : 25;
   const itemsHtml = items.map(item => {
     const rawName = item.product_name || '';
-    const name = rawName.length > 25 ? rawName.substring(0, 25) + '...' : rawName;
+    const name = rawName.length > maxNameLen ? rawName.substring(0, maxNameLen) + '...' : rawName;
     const noteLine = item.note
       ? `<div style="font-size:11px;color:#444;padding-left:4px;">HP: ${escapeHtml(item.note)}</div>`
       : '';
@@ -86,11 +87,15 @@ function generateReceiptHTML(transaction, items, isCopy) {
   `;
 }
 
+function getPrintWidthMM() {
+  return STORE_INFO.paperSize === '80' ? '72mm' : '48mm';
+}
+
 function setPageHeight(doc) {
   const px = doc.body.scrollHeight || 50;
   const mm = Math.ceil(px / 3.779527559) + 3;
   const style = doc.createElement('style');
-  style.textContent = '@page { size: 48mm ' + mm + 'mm; margin: 0; }';
+  style.textContent = '@page { size: ' + getPrintWidthMM() + ' ' + mm + 'mm; margin: 0; }';
   doc.head.appendChild(style);
 }
 
@@ -127,7 +132,8 @@ async function printReceipt(transaction, items) {
           note: it.note || ''
         })),
         print_copy: !!STORE_INFO.printCopy,
-        open_drawer: !!STORE_INFO.openDrawer
+        open_drawer: !!STORE_INFO.openDrawer,
+        paper_size: STORE_INFO.paperSize || '58'
       };
       await db.printEscposReceipt(STORE_INFO.printerName, payload);
       if (typeof showToast === 'function') {
@@ -143,6 +149,7 @@ async function printReceipt(transaction, items) {
     }
   }
 
+  const widthMM = getPrintWidthMM();
   function buildDoc(doc, isCopy) {
     doc.open();
     doc.write(`
@@ -152,7 +159,7 @@ async function printReceipt(transaction, items) {
         <title>Struk ${escapeHtml(STORE_INFO.name)}</title>
         <style>
           * { margin: 0; padding: 0; box-sizing: border-box; }
-          body { font-family: 'Courier New', monospace; font-size: 14px; width: 48mm; }
+          body { font-family: 'Courier New', monospace; font-size: 14px; width: ${widthMM}; }
           .receipt-content { padding: 4mm; }
           .receipt-content .receipt-header { text-align: center; margin-bottom: 8px; }
           .receipt-content .receipt-header h3 { font-size: 18px; font-weight: 800; margin: 0; letter-spacing: 2px; }
@@ -174,7 +181,7 @@ async function printReceipt(transaction, items) {
   iframe.style.position = 'fixed';
   iframe.style.top = '-10000px';
   iframe.style.left = '-10000px';
-  iframe.style.width = '48mm';
+  iframe.style.width = widthMM;
   iframe.style.height = '0';
   iframe.style.border = 'none';
   document.body.appendChild(iframe);
@@ -209,14 +216,15 @@ async function downloadReceipt(transaction, items) {
   const storeSlug = STORE_INFO.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'konter-pos';
   const filename = 'struk-' + storeSlug + '-' + id + '-' + date + '.png';
 
+  const widthMM = getPrintWidthMM();
   const wrapper = document.createElement('div');
   wrapper.style.cssText = 'position:fixed;left:-9999px;top:0;';
 
   const style = document.createElement('style');
-  style.textContent = '*{margin:0;padding:0;box-sizing:border-box}body{font-family:"Courier New",monospace;font-size:14px;width:48mm;background:#fff}.receipt-content{padding:4mm}.receipt-content .receipt-header{text-align:center;margin-bottom:8px}.receipt-content .receipt-header h3{font-size:18px;font-weight:800;margin:0;letter-spacing:2px}.receipt-content .receipt-header p{margin:2px 0;font-size:12px}.receipt-content .receipt-divider{border-top:1px dashed #000;margin:6px 0}.receipt-content .receipt-item{display:flex;justify-content:space-between;font-size:13px}.receipt-content .receipt-footer{text-align:center;margin-top:8px;font-size:13px}';
+  style.textContent = '*{margin:0;padding:0;box-sizing:border-box}body{font-family:"Courier New",monospace;font-size:14px;width:' + widthMM + ';background:#fff}.receipt-content{padding:4mm}.receipt-content .receipt-header{text-align:center;margin-bottom:8px}.receipt-content .receipt-header h3{font-size:18px;font-weight:800;margin:0;letter-spacing:2px}.receipt-content .receipt-header p{margin:2px 0;font-size:12px}.receipt-content .receipt-divider{border-top:1px dashed #000;margin:6px 0}.receipt-content .receipt-item{display:flex;justify-content:space-between;font-size:13px}.receipt-content .receipt-footer{text-align:center;margin-top:8px;font-size:13px}';
 
   const body = document.createElement('div');
-  body.style.cssText = 'width:48mm;background:#fff;';
+  body.style.cssText = 'width:' + widthMM + ';background:#fff;';
   body.innerHTML = generateReceiptHTML(transaction, items, false);
 
   wrapper.appendChild(style);
