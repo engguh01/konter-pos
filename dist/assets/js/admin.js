@@ -616,6 +616,15 @@ function setPreset(preset) {
   applyDateFilter();
 }
 
+function resetTransFilter() {
+  document.getElementById('filterFrom').value = '';
+  document.getElementById('filterTo').value = '';
+  const catSel = document.getElementById('transCategoryFilter');
+  if (catSel) catSel.value = 'all';
+  document.getElementById('transSearch').value = '';
+  applyDateFilter();
+}
+
 function applyDateFilter() {
   currentFilterFrom = document.getElementById('filterFrom').value;
   currentFilterTo = document.getElementById('filterTo').value;

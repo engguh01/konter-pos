@@ -59,14 +59,20 @@ function renderCategoryChips() {
   bar.innerHTML = chips.join('');
 }
 
+function isShiftReadyForSales() {
+  return !!(currentShift && !isFromPreviousDay(currentShift.opened_at));
+}
+
 function selectCategory(catId) {
   selectedCategoryId = catId;
   renderCategoryChips();
+  if (!isShiftReadyForSales()) return;
   loadProducts(document.getElementById('searchProduct').value);
 }
 
 // Load products
 async function loadProducts(search = '') {
+  if (!isShiftReadyForSales()) return;
   try {
     const data = await db.getProducts(search, selectedCategoryId);
     products = data;
@@ -121,6 +127,7 @@ searchInput.addEventListener('input', function () {
 
 searchInput.addEventListener('keydown', async function (e) {
   if (e.key === 'Enter') {
+    if (!isShiftReadyForSales()) return;
     const val = this.value.trim();
     if (!val) return;
     const byBarcode = await db.getProductByBarcode(val);
@@ -158,13 +165,28 @@ document.getElementById('discountInput').addEventListener('input', updateSummary
 document.getElementById('discountType').addEventListener('change', updateSummary);
 
 // Cart functions
+function setQuickCash(amount) {
+  const val = amount === 'exact' ? getTotal() : Number(amount) || 0;
+  const input = document.getElementById('paidAmount');
+  if (!input) return;
+  input.value = val > 0 ? val.toLocaleString('id-ID') : '';
+  updateSummary();
+}
+
 function addToCart(productId) {
+  if (!isShiftReadyForSales()) return;
   const product = products.find(p => p.id === productId);
-  if (!product || product.stock <= 0) return;
+  if (!product || product.stock <= 0) {
+    showToast('Stok produk habis', 'warning');
+    return;
+  }
 
   const existing = cart.find(item => item.product_id === productId);
   if (existing) {
-    if (existing.quantity >= product.stock) return;
+    if (existing.quantity >= product.stock) {
+      showToast('Stok tersisa ' + product.stock, 'warning');
+      return;
+    }
     existing.quantity++;
     existing.subtotal = existing.quantity * existing.price;
   } else {
@@ -234,6 +256,9 @@ function changeQty(idx, delta) {
   } else if (newQty <= maxStock) {
     item.quantity = newQty;
     item.subtotal = newQty * item.price;
+  } else {
+    showToast('Stok tersisa ' + maxStock, 'warning');
+    return;
   }
   renderCart();
   updateSummary();

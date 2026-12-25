@@ -120,6 +120,13 @@
         <div id="tunaiSection">
           <label class="form-label small">Jumlah Dibayar</label>
           <input type="text" id="paidAmount" class="form-control" data-rupiah placeholder="0">
+          <div class="quick-cash-bar mt-1">
+            <button type="button" class="btn btn-outline-secondary btn-xs" onclick="setQuickCash('exact')">Pas</button>
+            <button type="button" class="btn btn-outline-secondary btn-xs" onclick="setQuickCash(10000)">10rb</button>
+            <button type="button" class="btn btn-outline-secondary btn-xs" onclick="setQuickCash(20000)">20rb</button>
+            <button type="button" class="btn btn-outline-secondary btn-xs" onclick="setQuickCash(50000)">50rb</button>
+            <button type="button" class="btn btn-outline-secondary btn-xs" onclick="setQuickCash(100000)">100rb</button>
+          </div>
           <div class="cart-summary-row mt-1">
             <span>Kembali</span>
             <span id="changeAmount" class="text-success fw-bold">Rp0</span>

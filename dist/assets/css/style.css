@@ -2256,3 +2256,16 @@ body.has-offline-banner .pos-cart-items {
     font-size: 0.83rem;
   }
 }
+
+/* Quick cash denomination buttons */
+.quick-cash-bar {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+.quick-cash-bar .btn-xs {
+  padding: 2px 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  border-radius: 6px;
+}

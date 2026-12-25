@@ -45,8 +45,10 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Ringkasan metode pembayaran (Tunai & QRIS) kini tampil di setiap tab laporan per kategori dan di tabel Rekap Kategori Excel
-            - Soft Delete Produk (migrasi SQLite v2 otomatis) + auto-mapping kategori untuk item histori lama yang terlanjur dihapus
+            - Tombol Uang Pas & pecahan cepat (Pas, 10rb, 20rb, 50rb, 100rb) di bawah input Jumlah Dibayar POS
+            - Tombol Reset filter tanggal & kategori di halaman Admin -> Transaksi
+            - Guard pencarian & chip kategori saat toko belum buka / masih ada shift lama
+            - Notifikasi toast peringatan stok tersisa saat klik + melebihi stok produk
           releaseDraft: false
           prerelease: false
 
