@@ -45,9 +45,8 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Laporan & filter Transaksi kini bisa dipilih per Kategori (misal: Hydrogel only, Tempered Glass only, Voucher only, dll)
-            - Ringkasan omset, total qty terjual, & estimasi laba otomatis menyesuaikan kategori yang dipilih
-            - Export Excel Penjualan kini terdiri dari 3 sheet: Penjualan, Detail Item (dengan kolom Kategori), dan Rekap Kategori otomatis
+            - Saat Ekspor XLS dengan filter Semua Kategori, otomatis membuat tab/sheet laporan tersendiri untuk tiap kategori yang terjual (misal tab Hydrogel, Voucher, Kartu Perdana, Aksesoris, dll) lengkap dengan ringkasan omset, qty, modal, & estimasi laba per kategori
+            - Sinkronisasi langsung input tanggal custom Dari/Sampai saat klik Ekspor XLS
           releaseDraft: false
           prerelease: false
 

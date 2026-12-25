@@ -867,10 +867,27 @@ async function refundTransaction(id) {
 }
 
 // ===================== EXPORT XLS =====================
+function safeSheetName(raw, usedSet) {
+  let clean = String(raw || 'Kategori').replace(/[\\/?*\[\]:]/g, ' ').trim();
+  if (!clean) clean = 'Kategori';
+  clean = clean.slice(0, 31);
+  let candidate = clean;
+  let n = 2;
+  while (usedSet.has(candidate.toLowerCase())) {
+    const suffix = ' ' + n;
+    candidate = clean.slice(0, 31 - suffix.length) + suffix;
+    n++;
+  }
+  usedSet.add(candidate.toLowerCase());
+  return candidate;
+}
+
 async function exportSalesXLS() {
   try {
-    const from = currentFilterFrom || '';
-    const to = currentFilterTo || '';
+    const fromEl = document.getElementById('filterFrom');
+    const toEl = document.getElementById('filterTo');
+    const from = (fromEl ? fromEl.value : currentFilterFrom) || '';
+    const to = (toEl ? toEl.value : currentFilterTo) || '';
     const catInfo = getSelectedCategoryInfo();
     const rawData = (from || to)
       ? await db.getTransactionsByDate(from, to, 5000)
@@ -1057,9 +1074,81 @@ async function exportSalesXLS() {
     wsRekap['!cols'] = [{ wch: 20 }, { wch: 18 }, { wch: 16 }, { wch: 22 }, { wch: 16 }];
 
     const wb = XLSX.utils.book_new();
+    const usedSheetNames = new Set(['penjualan', 'detail item', 'rekap kategori']);
     XLSX.utils.book_append_sheet(wb, ws, 'Penjualan');
     XLSX.utils.book_append_sheet(wb, wsItems, 'Detail Item');
     XLSX.utils.book_append_sheet(wb, wsRekap, 'Rekap Kategori');
+
+    // Jika pilih "Semua Kategori", buat tab Excel terpisah untuk masing-masing kategori yang terjual
+    if (catInfo.id === 'all') {
+      const itemsByCatName = {};
+      allEnrichedItems.forEach(it => {
+        const cName = it.category_name || 'Tanpa Kategori';
+        if (!itemsByCatName[cName]) itemsByCatName[cName] = [];
+        itemsByCatName[cName].push(it);
+      });
+
+      const catItemHeaders = ['ID Transaksi', 'Tanggal', 'Status', 'Nama Produk', 'Catatan Tipe HP', 'Qty', 'Harga Jual', 'Harga Modal', 'Subtotal', 'Est. Laba', 'Kasir', 'Metode'];
+      Object.keys(itemsByCatName).sort().forEach(cName => {
+        const list = itemsByCatName[cName];
+        const compList = list.filter(it => allCompletedIds.has(it.transaction_id));
+        const cQty = compList.reduce((s, it) => s + it.quantity, 0);
+        const cOmset = compList.reduce((s, it) => s + it.subtotal, 0);
+        let cModal = 0;
+        let cLaba = 0;
+        let cHasCost = false;
+        compList.forEach(it => {
+          if (it.cost_price !== null && it.cost_price !== undefined) {
+            cModal += it.cost_price * it.quantity;
+            cLaba += (it.price - it.cost_price) * it.quantity;
+            cHasCost = true;
+          }
+        });
+
+        const wsCat = XLSX.utils.aoa_to_sheet([]);
+        XLSX.utils.sheet_add_aoa(wsCat, [
+          [`LAPORAN KATEGORI: ${cName.toUpperCase()} - ${STORE_INFO.name}`],
+          [`Periode: ${periodeText}`],
+          [],
+          ['Total Qty Terjual', cQty],
+          ['Total Omset', cOmset],
+          ['Total Modal (Tercatat)', cHasCost ? cModal : 'Belum ada data modal'],
+          ['Estimasi Laba', cHasCost ? cLaba : 'Belum ada data modal'],
+          [],
+          catItemHeaders
+        ], { origin: 'A1' });
+
+        wsCat['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 11 } }];
+
+        const cRows = list.map(it => {
+          const t = txById[it.transaction_id] || {};
+          const hasCost = it.cost_price !== null && it.cost_price !== undefined;
+          const profit = (hasCost && t.status === 'completed') ? (it.price - it.cost_price) * it.quantity : '';
+          return [
+            '#' + String(it.transaction_id).padStart(6, '0'),
+            t.created_at ? new Date(t.created_at).toLocaleString('id-ID') : '-',
+            t.status || '-',
+            it.product_name,
+            it.note || '',
+            it.quantity,
+            it.price,
+            hasCost ? it.cost_price : '',
+            it.subtotal,
+            profit,
+            t.cashier_username || '-',
+            (t.payment_method || '').toUpperCase()
+          ];
+        });
+        XLSX.utils.sheet_add_aoa(wsCat, cRows, { origin: { r: 9, c: 0 } });
+        wsCat['!cols'] = [
+          { wch: 14 }, { wch: 22 }, { wch: 11 }, { wch: 30 }, { wch: 18 },
+          { wch: 6 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 10 }
+        ];
+
+        XLSX.utils.book_append_sheet(wb, wsCat, safeSheetName(cName, usedSheetNames));
+      });
+    }
+
     await saveWorkbookXLSX(wb, `${storeSlug}-penjualan-${catSlug}-${periodeText.replace(/[^a-zA-Z0-9]/g, '-')}.xlsx`);
   } catch (err) {
     showToast('Gagal export: ' + err.message, 'error');
