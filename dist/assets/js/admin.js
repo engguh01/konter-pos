@@ -255,24 +255,25 @@ async function loadChart(range) {
     let labels, data;
 
     if (range === 'week') {
-      const endDate = new Date();
-      const startDate = new Date();
+      const base = (typeof db !== 'undefined' && db.now) ? db.now() : new Date();
+      const endDate = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+      const startDate = new Date(endDate);
       startDate.setDate(startDate.getDate() - 6);
 
       const from = toLocalDateString(startDate) + 'T00:00:00';
-      const to = toLocalDateString(endDate) + 'T23:59:59';
+      const to = toLocalDateString(endDate) + 'T23:59:59.999Z';
       const allSales = await db.getSalesSummary(from, to);
 
       const map = {};
       allSales.forEach(t => {
-        const day = t.created_at.split('T')[0];
+        const day = toLocalDateString(t.created_at);
         map[day] = (map[day] || 0) + t.total_amount;
       });
 
       const days = [];
       const values = [];
       for (let i = 6; i >= 0; i--) {
-        const d = new Date();
+        const d = new Date(endDate);
         d.setDate(d.getDate() - i);
         const dateStr = toLocalDateString(d);
         days.push(d.toLocaleDateString('id-ID', { weekday: 'short' }));
@@ -281,17 +282,17 @@ async function loadChart(range) {
       labels = days;
       data = values;
     } else {
+      const base = (typeof db !== 'undefined' && db.now) ? db.now() : new Date();
       const months = [];
       const values = [];
       for (let i = 5; i >= 0; i--) {
-        const d = new Date();
-        d.setMonth(d.getMonth() - i);
+        const d = new Date(base.getFullYear(), base.getMonth() - i, 1);
         const year = d.getFullYear();
         const month = String(d.getMonth() + 1).padStart(2, '0');
         months.push(d.toLocaleDateString('id-ID', { month: 'short' }));
 
         const firstDay = `${year}-${month}-01T00:00:00`;
-        const lastDay = toLocalDateString(new Date(year, d.getMonth() + 1, 0)) + 'T23:59:59';
+        const lastDay = toLocalDateString(new Date(year, d.getMonth() + 1, 0)) + 'T23:59:59.999Z';
         const sales = await db.getSalesSummary(firstDay, lastDay);
         values.push(sales.reduce((sum, t) => sum + t.total_amount, 0));
       }
@@ -592,7 +593,7 @@ function resolveItemCategory(item, prodCatMap) {
 }
 
 function setPreset(preset) {
-  const now = new Date();
+  const now = (typeof db !== 'undefined' && db.now) ? db.now() : new Date();
   let from = '', to = '';
 
   switch (preset) {
@@ -2146,6 +2147,9 @@ async function pickAutoBackupFolder() {
     const dir = await db.pickFolderDialog();
     if (dir) {
       document.getElementById('setAutoBackupDir').value = dir;
+      if (document.getElementById('setAutoBackupEnabled').checked) {
+        await saveAutoBackupSettings();
+      }
     }
   } catch (err) {
     showToast('Gagal memilih folder: ' + err, 'error');

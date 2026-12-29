@@ -45,7 +45,9 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Hilangkan artefak/garis tipis putih di sudut melengkung (rounded corner) semua popup modal gelap (Tutup Toko, Buka Toko, Kas Keluar, Riwayat, dll) dan popup Keranjang Mobile agar sudutnya bersih & rapi di semua layar DPI
+            - Bug hunt fixes: hentikan server LAN & hapus file WAL/SHM sisa sebelum Restore Database (.db) agar tidak bentrok/korup di Windows
+            - Fix grafik bulanan Dashboard yang bisa melompati bulan Februari saat dibuka di tanggal 29/30/31, serta sinkronkan grafik, preset laporan, dan jam POS ke waktu server PC saat diakses dari HP
+            - Auto-simpan jadwal Auto-Backup saat memilih folder ketika switch Auto-Backup aktif
           releaseDraft: false
           prerelease: false
 

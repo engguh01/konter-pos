@@ -93,10 +93,19 @@ fn restore_database_dialog(app: AppHandle) -> Result<Option<String>, String> {
         fs::create_dir_all(parent).map_err(|e| format!("Gagal membuat folder data: {}", e))?;
     }
 
+    // Hentikan server LAN sementara agar file SQLite tidak terkunci di Windows saat restore
+    let _ = lan_server::stop_internal();
+
     if db_path.exists() {
         let bak_path = db_path.with_extension("db.bak");
         let _ = fs::copy(&db_path, &bak_path);
     }
+
+    // Hapus file WAL/SHM lama agar tidak menimpa/merusak database yang baru dipulihkan
+    let wal_path = PathBuf::from(format!("{}-wal", db_path.display()));
+    let shm_path = PathBuf::from(format!("{}-shm", db_path.display()));
+    let _ = fs::remove_file(&wal_path);
+    let _ = fs::remove_file(&shm_path);
 
     fs::write(&db_path, &bytes).map_err(|e| format!("Gagal memulihkan database: {}", e))?;
 

@@ -31,7 +31,7 @@ function updateFab() {
 
 // Clock
 function updateClock() {
-  const now = new Date();
+  const now = (typeof db !== 'undefined' && db.now) ? db.now() : new Date();
   document.getElementById('clockDisplay').textContent =
     now.toLocaleString('id-ID', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
@@ -1016,6 +1016,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   try {
     await db.init();
+    updateClock();
     await loadStoreInfo();
     await loadCategoriesPOS();
     await initShift();
