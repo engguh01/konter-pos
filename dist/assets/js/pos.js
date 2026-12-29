@@ -670,7 +670,7 @@ function showShiftClosedUI() {
 
 function isFromPreviousDay(dateStr) {
   const opened = new Date(dateStr);
-  const today = new Date();
+  const today = (typeof db !== 'undefined' && db.now) ? db.now() : new Date();
   return opened.toDateString() !== today.toDateString();
 }
 

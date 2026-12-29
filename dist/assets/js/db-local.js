@@ -43,12 +43,74 @@ function tauriInvoke(cmd, args) {
   return window.__TAURI__.core.invoke(cmd, args || {});
 }
 
-// ── Web Crypto SHA-256 ──
+// ── SHA-256 (Web Crypto + Pure-JS fallback untuk HTTP LAN non-HTTPS) ──
+function sha256PureJS(ascii) {
+  function rightRotate(v, amount) { return (v >>> amount) | (v << (32 - amount)); }
+  const mathPow = Math.pow;
+  const maxWord = mathPow(2, 32);
+  let result = '';
+  const words = [];
+  const utf8 = unescape(encodeURIComponent(ascii));
+  const asciiBitLength = utf8.length * 8;
+  const hash = [];
+  const k = [];
+  let primeCounter = 0;
+  const isComposite = {};
+  for (let candidate = 2; primeCounter < 64; candidate++) {
+    if (!isComposite[candidate]) {
+      for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+      if (primeCounter < 8) hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+      k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+    }
+  }
+  const padded = utf8 + '\x80' + '\x00'.repeat((64 - ((utf8.length + 9) % 64)) % 64);
+  for (let i = 0; i < padded.length; i++) {
+    const j = padded.charCodeAt(i);
+    words[i >> 2] |= j << ((3 - i) % 4) * 8;
+  }
+  words[words.length] = ((asciiBitLength / maxWord) | 0);
+  words[words.length] = (asciiBitLength | 0);
+  for (let j = 0; j < words.length;) {
+    const w = words.slice(j, j += 16);
+    const oldHash = hash.slice(0);
+    for (let i = 0; i < 64; i++) {
+      const w15 = w[i - 15], w2 = w[i - 2];
+      const a = hash[0], e = hash[4];
+      const temp1 = hash[7]
+        + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25))
+        + ((e & hash[5]) ^ ((~e) & hash[6]))
+        + k[i]
+        + (w[i] = (i < 16) ? w[i] : (
+          w[i - 16]
+          + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3))
+          + w[i - 7]
+          + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))
+        ) | 0);
+      const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22))
+        + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+      hash.unshift((temp1 + temp2) | 0);
+      hash[4] = (hash[4] + temp1) | 0;
+      hash.pop();
+    }
+    for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+  }
+  for (let i = 0; i < 8; i++) {
+    for (let j = 3; j + 1; j--) {
+      const b = (hash[i] >> (j * 8)) & 255;
+      result += ((b < 16) ? '0' : '') + b.toString(16);
+    }
+  }
+  return result;
+}
+
 async function sha256(str) {
-  const data = new TextEncoder().encode(str);
-  const buf = await crypto.subtle.digest('SHA-256', data);
-  const arr = Array.from(new Uint8Array(buf));
-  return arr.map(b => b.toString(16).padStart(2, '0')).join('');
+  if (typeof crypto !== 'undefined' && crypto.subtle && typeof crypto.subtle.digest === 'function') {
+    const data = new TextEncoder().encode(str);
+    const buf = await crypto.subtle.digest('SHA-256', data);
+    const arr = Array.from(new Uint8Array(buf));
+    return arr.map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  return sha256PureJS(String(str));
 }
 
 function normalizeDeviceKey(name) {
@@ -67,8 +129,14 @@ function cleanCostPrice(val) {
   return isNaN(n) || n < 0 ? null : n;
 }
 
+let _serverClockOffsetMs = 0;
+
+function syncedNow() {
+  return new Date(Date.now() + _serverClockOffsetMs);
+}
+
 function localNowISO() {
-  const d = new Date();
+  const d = syncedNow();
   const p = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
@@ -96,6 +164,12 @@ async function detectLanMode() {
       const data = await resp.json();
       if (data && data.ok && data.mode === 'lan') {
         _isLanMode = true;
+        if (data.server_now) {
+          const parsed = new Date(data.server_now).getTime();
+          if (!isNaN(parsed)) {
+            _serverClockOffsetMs = parsed - Date.now();
+          }
+        }
       }
     }
   } catch (_) {
@@ -320,6 +394,10 @@ const db = {
 
   isLan() {
     return _isLanMode;
+  },
+
+  now() {
+    return syncedNow();
   },
 
   async init() {

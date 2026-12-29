@@ -167,7 +167,19 @@ fn handle_request(
     }
 
     if path_only == "/api/ping" {
-        let _ = req.respond(json_response(200, r#"{"ok":true,"mode":"lan"}"#.to_string()));
+        let server_now = tauri::async_runtime::block_on(async {
+            sqlx::query_scalar::<_, String>("SELECT strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')")
+                .fetch_one(pool)
+                .await
+                .unwrap_or_default()
+        });
+        let body = serde_json::json!({
+            "ok": true,
+            "mode": "lan",
+            "server_now": server_now
+        })
+        .to_string();
+        let _ = req.respond(json_response(200, body));
         return;
     }
 

@@ -45,9 +45,8 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Fitur baru Akses Mobile via WiFi / Jaringan Lokal (LAN): aktifkan server LAN di Admin -> Pengaturan, langsung tampil IP & QR Code offline untuk buka POS Kasir & Admin full akses dari HP secara real-time ke database SQLite PC
-            - Opsi cetak struk dari HP (per perangkat): cetak langsung ke Printer Thermal PC via LAN, Bluetooth HP via RawBT Android (ESC/POS 58mm/80mm + jeda 3 detik), atau Dialog Print browser HP
-            - Optimasi total tampilan Mobile UI untuk layar HP (grid 2 kolom touch-friendly, bottom-sheet keranjang, tombol pecahan cepat besar, anti-zoom iOS, PWA Add to Home Screen)
+            - Perbaikan bug akses LAN dari HP: sinkronisasi otomatis jam/tanggal HP mengikuti jam server PC sehingga shift yang sudah dibuka di PC langsung terbaca aktif di HP (tidak salah muncul peringatan tutup shift)
+            - Perbaikan login & ubah password dari HP over HTTP LAN: tambah fallback SHA-256 pure-JS karena browser mobile menonaktifkan crypto.subtle di alamat HTTP lokal
           releaseDraft: false
           prerelease: false
 
