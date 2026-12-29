@@ -3,7 +3,7 @@
 
 const SQLITE_DB = 'sqlite:konter_pos.db';
 const IDB_NAME = 'konter_pos';
-const IDB_VER = 1;
+const IDB_VER = 2;
 
 const DEFAULT_SETTINGS = {
   store_name: 'KONTER POS',
@@ -155,6 +155,11 @@ function openIDB() {
       }
       if (!d.objectStoreNames.contains('settings')) {
         d.createObjectStore('settings', { keyPath: 'key' });
+      }
+      if (!d.objectStoreNames.contains('shift_expenses')) {
+        const s = d.createObjectStore('shift_expenses', { keyPath: 'id', autoIncrement: true });
+        s.createIndex('idx_shift_id', 'shift_id', { unique: false });
+        s.createIndex('idx_created_at', 'created_at', { unique: false });
       }
     };
     req.onsuccess = function (e) { _idb = e.target.result; resolve(_idb); };
@@ -919,14 +924,17 @@ const db = {
   },
 
   async closeShift(shiftId, closingCash, closedBy, notes) {
-    const sales = await db.getShiftSales(shiftId);
+    const [sales, expenseTotal] = await Promise.all([
+      db.getShiftSales(shiftId),
+      db.getShiftExpenseTotal(shiftId)
+    ]);
     const now = localNowISO();
 
     if (isTauriEnv()) {
       const rows = await sqlSelect('SELECT * FROM shifts WHERE id = $1', [shiftId]);
       if (!rows.length) throw new Error('Shift tidak ditemukan');
       const shift = rows[0];
-      const expectedCash = shift.opening_cash + sales.total_tunai;
+      const expectedCash = shift.opening_cash + sales.total_tunai - expenseTotal;
       const difference = closingCash - expectedCash;
       await sqlExecute(
         "UPDATE shifts SET closed_at = $1, closed_by = $2, closing_cash = $3, expected_cash = $4, difference = $5, notes = $6, status = 'closed' WHERE id = $7",
@@ -945,7 +953,7 @@ const db = {
 
     const shift = await idbGetOne('shifts', shiftId);
     if (!shift) throw new Error('Shift tidak ditemukan');
-    const expectedCash = shift.opening_cash + sales.total_tunai;
+    const expectedCash = shift.opening_cash + sales.total_tunai - expenseTotal;
     const difference = closingCash - expectedCash;
     const updated = Object.assign({}, shift, {
       closed_at: now,
@@ -958,6 +966,78 @@ const db = {
     });
     await idbPutOne('shifts', updated);
     return updated;
+  },
+
+  // ── Shift Expenses (Pengeluaran Kas Laci) ──
+  async addShiftExpense(shiftId, amount, description, createdBy) {
+    const amt = parseInt(amount, 10) || 0;
+    const desc = String(description || '').trim();
+    if (!shiftId) throw new Error('Shift aktif tidak ditemukan');
+    if (amt <= 0) throw new Error('Nominal pengeluaran harus lebih dari 0');
+    if (!desc) throw new Error('Keterangan pengeluaran wajib diisi');
+    const by = createdBy || 'kasir';
+    const now = localNowISO();
+
+    if (isTauriEnv()) {
+      const res = await sqlExecute(
+        'INSERT INTO shift_expenses (shift_id, amount, description, created_by, created_at) VALUES ($1, $2, $3, $4, $5)',
+        [shiftId, amt, desc, by, now]
+      );
+      return { id: res.lastInsertId, shift_id: shiftId, amount: amt, description: desc, created_by: by, created_at: now };
+    }
+    const id = await idbAddOne('shift_expenses', {
+      shift_id: shiftId,
+      amount: amt,
+      description: desc,
+      created_by: by,
+      created_at: now
+    });
+    return { id, shift_id: shiftId, amount: amt, description: desc, created_by: by, created_at: now };
+  },
+
+  async getShiftExpenses(shiftId) {
+    if (!shiftId) return [];
+    if (isTauriEnv()) {
+      return sqlSelect('SELECT * FROM shift_expenses WHERE shift_id = $1 ORDER BY created_at DESC', [shiftId]);
+    }
+    const rows = await idbGetAllByIndex('shift_expenses', 'idx_shift_id', shiftId);
+    rows.sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+    return rows;
+  },
+
+  async getShiftExpenseTotal(shiftId) {
+    const list = await db.getShiftExpenses(shiftId);
+    return list.reduce((s, e) => s + (parseInt(e.amount, 10) || 0), 0);
+  },
+
+  async deleteShiftExpense(id) {
+    if (isTauriEnv()) {
+      await sqlExecute('DELETE FROM shift_expenses WHERE id = $1', [id]);
+      return true;
+    }
+    await idbDeleteOne('shift_expenses', id);
+    return true;
+  },
+
+  async getExpensesByDate(from, to, limit) {
+    limit = limit || 5000;
+    if (isTauriEnv()) {
+      const clauses = [];
+      const vals = [];
+      if (from) { vals.push(from + 'T00:00:00'); clauses.push('created_at >= $' + vals.length); }
+      if (to) { vals.push(to + 'T23:59:59.999Z'); clauses.push('created_at <= $' + vals.length); }
+      const where = clauses.length ? 'WHERE ' + clauses.join(' AND ') : '';
+      vals.push(limit);
+      return sqlSelect(`SELECT * FROM shift_expenses ${where} ORDER BY created_at DESC LIMIT $${vals.length}`, vals);
+    }
+    const all = await idbGetAll('shift_expenses');
+    const result = all.filter(e => {
+      if (from && e.created_at < from + 'T00:00:00') return false;
+      if (to && e.created_at > to + 'T23:59:59.999Z') return false;
+      return true;
+    });
+    result.sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+    return result.slice(0, limit);
   },
 
   async getCurrentShift() {

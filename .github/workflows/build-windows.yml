@@ -45,8 +45,8 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Jeda 3 detik otomatis antara cetak struk Original dan Copy (baik mode Direct Print ESC/POS maupun Dialog Printer) agar kasir sempat menyobek struk pertama, plus proteksi anti double-click cetak
-            - Perbaikan audit bug: chunking query batch item SQLite (aman untuk ribuan transaksi), akurasi filter akhir hari (.999Z), Daftar Transaksi memuat hingga 5.000 riwayat, detail Shift akurat via shift_id, tombol Tutup Toko POS, dan auto-refresh Laporan setelah refund
+            - Fitur baru Kas Keluar (Pengeluaran Kas Laci): catat pengeluaran langsung di POS Kasir cukup dengan Nominal + Keterangan (bayar listrik, COD, dll)
+            - Pengeluaran Kas otomatis memotong Uang Diharapkan saat Tutup Toko, tampil di Detail Shift, Laporan Transaksi, serta Backup Shift & Ekspor Laporan Excel
           releaseDraft: false
           prerelease: false
 

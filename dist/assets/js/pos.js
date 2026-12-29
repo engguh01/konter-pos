@@ -543,6 +543,7 @@ function updateShiftUI() {
   const badge = document.getElementById('shiftStatus');
   const btnBuka = document.getElementById('btnBukaToko');
   const btnTutup = document.getElementById('btnTutupToko');
+  const btnKasKeluar = document.getElementById('btnKasKeluar');
   const bayarBtn = document.querySelector('.pos-cart-footer .btn-primary');
 
   if (currentShift) {
@@ -551,18 +552,106 @@ function updateShiftUI() {
       badge.innerHTML = `<span class="badge bg-warning text-dark"><i class="bi bi-exclamation-triangle"></i> SHIFT LAMA (${opened})</span>`;
       btnBuka.classList.add('d-none');
       btnTutup.classList.remove('d-none');
+      if (btnKasKeluar) btnKasKeluar.classList.add('d-none');
       bayarBtn.disabled = true;
     } else {
       badge.innerHTML = `<span class="badge bg-success"><i class="bi bi-unlock"></i> BUKA (${opened})</span>`;
       btnBuka.classList.add('d-none');
       btnTutup.classList.remove('d-none');
+      if (btnKasKeluar) btnKasKeluar.classList.remove('d-none');
       bayarBtn.disabled = false;
     }
   } else {
     badge.innerHTML = `<span class="badge bg-danger"><i class="bi bi-lock"></i> TUTUP</span>`;
     btnBuka.classList.remove('d-none');
     btnTutup.classList.add('d-none');
+    if (btnKasKeluar) btnKasKeluar.classList.add('d-none');
     bayarBtn.disabled = true;
+  }
+}
+
+// === KAS KELUAR (PENGELUARAN KAS LACI) ===
+async function showExpenseModal() {
+  if (!isShiftReadyForSales()) {
+    showToast('Buka toko terlebih dahulu untuk mencatat pengeluaran kas', 'warning');
+    return;
+  }
+  document.getElementById('expenseAmount').value = '';
+  document.getElementById('expenseDesc').value = '';
+  await renderShiftExpenses();
+  new bootstrap.Modal(document.getElementById('expenseModal')).show();
+  setTimeout(() => document.getElementById('expenseAmount').focus(), 250);
+}
+
+async function renderShiftExpenses() {
+  if (!currentShift) return;
+  const listEl = document.getElementById('expenseList');
+  const totalEl = document.getElementById('expenseTotalBadge');
+  try {
+    const items = await db.getShiftExpenses(currentShift.id);
+    const total = items.reduce((s, e) => s + (parseInt(e.amount, 10) || 0), 0);
+    totalEl.textContent = formatRupiah(total);
+    if (!items.length) {
+      listEl.innerHTML = '<div class="text-center text-muted py-3">Belum ada pengeluaran kas di shift ini</div>';
+      return;
+    }
+    listEl.innerHTML = items.map(e => `
+      <div class="list-group-item d-flex justify-content-between align-items-center px-1 py-2">
+        <div>
+          <div class="fw-semibold">${escapeHtml(e.description)}</div>
+          <small class="text-muted">${new Date(e.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} • ${escapeHtml(e.created_by || 'kasir')}</small>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="fw-bold text-danger">-${formatRupiah(e.amount)}</span>
+          <button class="btn btn-sm btn-outline-danger py-0 px-1" onclick="deleteExpense(${e.id})" title="Hapus">
+            <i class="bi bi-trash3"></i>
+          </button>
+        </div>
+      </div>
+    `).join('');
+  } catch (err) {
+    listEl.innerHTML = '<div class="text-danger small py-2">Gagal memuat pengeluaran</div>';
+  }
+}
+
+async function saveExpense() {
+  if (!isShiftReadyForSales()) return;
+  const amount = rupiahValue('expenseAmount');
+  const desc = document.getElementById('expenseDesc').value.trim();
+  if (amount <= 0) {
+    showToast('Masukkan nominal pengeluaran', 'warning');
+    document.getElementById('expenseAmount').focus();
+    return;
+  }
+  if (!desc) {
+    showToast('Masukkan keterangan pengeluaran', 'warning');
+    document.getElementById('expenseDesc').focus();
+    return;
+  }
+  const btn = document.getElementById('btnSaveExpense');
+  btn.disabled = true;
+  try {
+    await db.addShiftExpense(currentShift.id, amount, desc, getCurrentUser() || 'kasir');
+    document.getElementById('expenseAmount').value = '';
+    document.getElementById('expenseDesc').value = '';
+    showToast('Pengeluaran kas dicatat', 'success');
+    await renderShiftExpenses();
+    document.getElementById('expenseAmount').focus();
+  } catch (err) {
+    showToast('Gagal menyimpan pengeluaran: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function deleteExpense(id) {
+  if (!(await showConfirm('Hapus catatan pengeluaran kas ini?'))) return;
+  try {
+    await db.deleteShiftExpense(id);
+    showToast('Pengeluaran dihapus', 'success');
+    await renderShiftExpenses();
+  } catch (err) {
+    showToast('Gagal menghapus: ' + err.message, 'error');
   }
 }
 
@@ -653,8 +742,12 @@ async function showCloseShiftModal() {
   }
 
   try {
-    const sales = await db.getShiftSales(currentShift.id);
-    const expectedCash = currentShift.opening_cash + sales.total_tunai;
+    const [sales, expenses] = await Promise.all([
+      db.getShiftSales(currentShift.id),
+      db.getShiftExpenses(currentShift.id)
+    ]);
+    const expenseTotal = expenses.reduce((s, e) => s + (parseInt(e.amount, 10) || 0), 0);
+    const expectedCash = currentShift.opening_cash + sales.total_tunai - expenseTotal;
 
     document.getElementById('shiftSummary').innerHTML = `
       <div class="card shift-summary-card mb-3">
@@ -674,6 +767,8 @@ async function showCloseShiftModal() {
             <div class="col-12"><hr class="my-1"></div>
             <div class="col-6"><span class="text-muted">Uang Awal</span></div>
             <div class="col-6 text-end">${formatRupiah(currentShift.opening_cash)}</div>
+            <div class="col-6"><span class="text-muted">Pengeluaran Kas (${expenses.length}x)</span></div>
+            <div class="col-6 text-end ${expenseTotal > 0 ? 'text-danger fw-semibold' : ''}">${expenseTotal > 0 ? '-' + formatRupiah(expenseTotal) : 'Rp0'}</div>
             <div class="col-6"><span class="fw-semibold">Uang Diharapkan</span></div>
             <div class="col-6 text-end fw-bold">${formatRupiah(expectedCash)}</div>
           </div>
@@ -768,10 +863,11 @@ let _backupData = null;
 
 async function prepareBackup(shiftId, closingCash, notes, closedBy) {
   try {
-    const [transactions, allProducts, allShifts] = await Promise.all([
+    const [transactions, allProducts, allShifts, expenses] = await Promise.all([
       db.getShiftTransactions(shiftId, 5000),
       db.getProducts(),
-      db.getShifts(50)
+      db.getShifts(50),
+      db.getShiftExpenses(shiftId)
     ]);
     const shiftData = allShifts.find(s => s.id === shiftId) || { opening_cash: 0 };
 
@@ -782,7 +878,8 @@ async function prepareBackup(shiftId, closingCash, notes, closedBy) {
       closedBy,
       shiftData,
       transactions,
-      products: allProducts
+      products: allProducts,
+      expenses
     };
   } catch (e) {
     console.error('Backup data prepare error:', e);
@@ -800,6 +897,8 @@ async function downloadBackup() {
     if (t.payment_method === 'tunai') tunaiTotal += t.total_amount;
     else qrisTotal += t.total_amount;
   });
+  const expenses = d.expenses || [];
+  const expenseTotal = expenses.reduce((s, e) => s + (parseInt(e.amount, 10) || 0), 0);
 
   const now = new Date().toLocaleString('id-ID');
   const dateStr = toLocalDateString();
@@ -813,8 +912,10 @@ async function downloadBackup() {
     [],
     ['RINGKASAN SHIFT'],
     ['Uang Awal', d.shiftData.opening_cash],
+    ['Pengeluaran Kas', expenseTotal],
+    ['Uang Diharapkan', d.shiftData.opening_cash + tunaiTotal - expenseTotal],
     ['Uang Akhir', d.closingCash],
-    ['Selisih', d.closingCash - (d.shiftData.opening_cash + tunaiTotal)],
+    ['Selisih', d.closingCash - (d.shiftData.opening_cash + tunaiTotal - expenseTotal)],
     ['Catatan', d.notes],
     [],
     ['PENJUALAN'],
@@ -847,6 +948,14 @@ async function downloadBackup() {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws1, 'Ringkasan');
   XLSX.utils.book_append_sheet(wb, ws2, 'Transaksi');
+  if (expenses.length) {
+    const wsExp = XLSX.utils.aoa_to_sheet([
+      ['Waktu', 'Keterangan', 'Nominal', 'Dicatat Oleh'],
+      ...expenses.map(e => [new Date(e.created_at).toLocaleString('id-ID'), e.description, e.amount, e.created_by || 'kasir'])
+    ]);
+    wsExp['!cols'] = [{ wch: 22 }, { wch: 36 }, { wch: 14 }, { wch: 14 }];
+    XLSX.utils.book_append_sheet(wb, wsExp, 'Pengeluaran');
+  }
   XLSX.utils.book_append_sheet(wb, ws3, 'Stok');
   await saveWorkbookXLSX(wb, `${storeSlug}-backup-${dateStr}.xlsx`);
 }

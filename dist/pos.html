@@ -32,6 +32,9 @@
         <button class="btn btn-sm btn-warning d-none" id="btnTutupToko" onclick="showCloseShiftModal()">
           <i class="bi bi-lock"></i> <span class="d-none d-lg-inline">Tutup Toko</span>
         </button>
+        <button class="btn btn-sm btn-outline-warning d-none" id="btnKasKeluar" onclick="showExpenseModal()" title="Catat pengeluaran kas dari laci">
+          <i class="bi bi-cash-stack"></i> <span class="d-none d-lg-inline">Kas Keluar</span>
+        </button>
         <button class="btn btn-sm btn-outline-light me-2" onclick="showHistory()">
           <i class="bi bi-clock-history d-lg-none"></i>
           <span class="d-none d-lg-inline"><i class="bi bi-clock-history"></i> Riwayat</span>
@@ -146,6 +149,43 @@
       <span class="fab-total" id="fabTotal">Rp0</span>
     </button>
   </div>
+  </div>
+
+  <!-- Kas Keluar (Pengeluaran Kas Laci) Modal -->
+  <div class="modal fade" id="expenseModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-shift">
+      <div class="modal-content modal-shift-content">
+        <div class="modal-header modal-shift-header">
+          <h5 class="modal-title fw-bold"><i class="bi bi-cash-stack"></i> Pengeluaran Kas Laci</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Nominal</label>
+            <div class="input-group">
+              <span class="input-group-text">Rp</span>
+              <input type="text" id="expenseAmount" class="form-control" data-rupiah placeholder="0">
+            </div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Keterangan</label>
+            <input type="text" id="expenseDesc" class="form-control" placeholder="Cth: Bayar paket COD, token listrik, lakban..." onkeydown="if(event.key==='Enter') saveExpense()">
+          </div>
+          <button class="btn btn-primary w-100 mb-3" id="btnSaveExpense" onclick="saveExpense()">
+            <i class="bi bi-plus-circle"></i> Catat Pengeluaran
+          </button>
+
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small fw-bold text-muted">Pengeluaran Shift Ini</span>
+            <span class="badge bg-danger" id="expenseTotalBadge">Rp0</span>
+          </div>
+          <div id="expenseList" class="list-group list-group-flush small"></div>
+        </div>
+        <div class="modal-footer modal-shift-footer">
+          <button class="btn btn-secondary w-100" data-bs-dismiss="modal">Tutup</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- History Modal -->

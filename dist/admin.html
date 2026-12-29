@@ -363,6 +363,29 @@
           </div>
         </div>
 
+        <!-- Pengeluaran Kas Laci (tampil jika ada di periode) -->
+        <div class="card mb-3 d-none" id="reportExpensesCard">
+          <div class="card-header d-flex justify-content-between align-items-center py-2">
+            <span class="fw-bold small text-danger"><i class="bi bi-cash-stack"></i> Pengeluaran Kas Laci</span>
+            <span class="badge bg-danger" id="repExpenseTotalBadge">Rp0</span>
+          </div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-naga table-sm mb-0">
+                <thead>
+                  <tr>
+                    <th>Waktu</th>
+                    <th>Keterangan</th>
+                    <th>Kasir</th>
+                    <th>Nominal</th>
+                  </tr>
+                </thead>
+                <tbody id="reportExpensesBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
         <!-- Preview Detail Item Terjual -->
         <div class="card">
           <div class="card-header d-flex justify-content-between align-items-center py-2">

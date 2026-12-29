@@ -369,6 +369,23 @@ fn db_migrations() -> Vec<Migration> {
             CREATE INDEX IF NOT EXISTS idx_products_deleted ON products(is_deleted);
         "#,
         kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 3,
+        description: "add_shift_expenses",
+        sql: r#"
+            CREATE TABLE IF NOT EXISTS shift_expenses (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                shift_id INTEGER NOT NULL REFERENCES shifts(id) ON DELETE CASCADE,
+                amount INTEGER NOT NULL DEFAULT 0,
+                description TEXT NOT NULL,
+                created_by TEXT NOT NULL DEFAULT 'kasir',
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_shift_expenses_shift ON shift_expenses(shift_id);
+            CREATE INDEX IF NOT EXISTS idx_shift_expenses_date ON shift_expenses(created_at);
+        "#,
+        kind: MigrationKind::Up,
     }]
 }
 

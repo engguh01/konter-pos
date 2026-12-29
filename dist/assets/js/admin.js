@@ -737,8 +737,30 @@ async function loadReportPreview() {
     }
 
     const periodeText = from && to ? `${from} s/d ${to}` : from ? `Dari ${from}` : to ? `Sampai ${to}` : 'Semua Periode';
+    const expenses = await db.getExpensesByDate(from, to, 5000);
+    const expenseTotal = expenses.reduce((s, e) => s + (parseInt(e.amount, 10) || 0), 0);
+
     document.getElementById('repPeriodeBadge').textContent = `${periodeText} • ${catInfo.name}`;
-    document.getElementById('filterSummary').textContent = refunded.length ? `Refund: ${refunded.length} trx` : '';
+    const summaryParts = [];
+    if (refunded.length) summaryParts.push(`Refund: ${refunded.length} trx`);
+    if (expenseTotal > 0) summaryParts.push(`Kas Keluar: ${formatRupiah(expenseTotal)} (${expenses.length}x)`);
+    document.getElementById('filterSummary').textContent = summaryParts.join(' • ');
+
+    const expCard = document.getElementById('reportExpensesCard');
+    if (expCard) {
+      if (expenses.length) {
+        expCard.classList.remove('d-none');
+        document.getElementById('repExpenseTotalBadge').textContent = formatRupiah(expenseTotal);
+        document.getElementById('reportExpensesBody').innerHTML = expenses.map(e => `<tr>
+          <td>${new Date(e.created_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+          <td>${escapeHtml(e.description)}</td>
+          <td>${escapeHtml(e.created_by || 'kasir')}</td>
+          <td class="fw-bold text-danger">-${formatRupiah(e.amount)}</td>
+        </tr>`).join('');
+      } else {
+        expCard.classList.add('d-none');
+      }
+    }
 
     document.getElementById('repLabelOmset').textContent = catInfo.id === 'all' ? 'Total Omset' : `Omset ${catInfo.name}`;
     document.getElementById('repOmset').textContent = formatRupiah(totalOmset);
@@ -1256,10 +1278,30 @@ async function exportSalesXLS() {
     wsRekap['!cols'] = [{ wch: 20 }, { wch: 18 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 22 }, { wch: 16 }];
 
     const wb = XLSX.utils.book_new();
-    const usedSheetNames = new Set(['penjualan', 'detail item', 'rekap kategori']);
+    const usedSheetNames = new Set(['penjualan', 'detail item', 'rekap kategori', 'pengeluaran kas']);
     XLSX.utils.book_append_sheet(wb, ws, 'Penjualan');
     XLSX.utils.book_append_sheet(wb, wsItems, 'Detail Item');
     XLSX.utils.book_append_sheet(wb, wsRekap, 'Rekap Kategori');
+
+    const periodExpenses = await db.getExpensesByDate(from, to, 5000);
+    if (periodExpenses.length) {
+      const expTotal = periodExpenses.reduce((s, e) => s + (parseInt(e.amount, 10) || 0), 0);
+      const wsExp = XLSX.utils.aoa_to_sheet([
+        [`PENGELUARAN KAS LACI - ${STORE_INFO.name}`],
+        [`Periode: ${periodeText}`],
+        ['Total Pengeluaran Kas', expTotal],
+        [],
+        ['Waktu', 'Keterangan', 'Nominal', 'Kasir'],
+        ...periodExpenses.map(e => [
+          new Date(e.created_at).toLocaleString('id-ID'),
+          e.description,
+          e.amount,
+          e.created_by || 'kasir'
+        ])
+      ]);
+      wsExp['!cols'] = [{ wch: 22 }, { wch: 38 }, { wch: 14 }, { wch: 14 }];
+      XLSX.utils.book_append_sheet(wb, wsExp, 'Pengeluaran Kas');
+    }
 
     // Jika pilih "Semua Kategori", buat tab Excel terpisah untuk masing-masing kategori yang terjual
     if (catInfo.id === 'all') {
@@ -1591,11 +1633,15 @@ async function showShiftDetail(shiftId) {
     const shift = shifts.find(s => s.id === shiftId);
     if (!shift) { showToast('Shift tidak ditemukan', 'warning'); return; }
 
-    const sales = await db.getShiftSales(shiftId);
-    const trans = await db.getShiftTransactions(shiftId, 2000);
+    const [sales, trans, expenses] = await Promise.all([
+      db.getShiftSales(shiftId),
+      db.getShiftTransactions(shiftId, 2000),
+      db.getShiftExpenses(shiftId)
+    ]);
     const shiftTrans = trans.filter(t => t.status === 'completed');
+    const expenseTotal = expenses.reduce((s, e) => s + (parseInt(e.amount, 10) || 0), 0);
 
-    const expectedCash = shift.opening_cash + sales.total_tunai;
+    const expectedCash = shift.opening_cash + sales.total_tunai - expenseTotal;
     const diff = shift.difference !== null ? shift.difference : 0;
     let diffBadge = '';
     if (shift.status === 'closed') {
@@ -1630,6 +1676,7 @@ async function showShiftDetail(shiftId) {
               <h6 class="fw-bold mb-2">Keuangan</h6>
               <div class="small">
                 <div class="mb-1"><span class="text-muted">Uang Awal:</span> ${formatRupiah(shift.opening_cash)}</div>
+                <div class="mb-1"><span class="text-muted">Pengeluaran Kas (${expenses.length}x):</span> <span class="${expenseTotal > 0 ? 'text-danger fw-semibold' : ''}">${expenseTotal > 0 ? '-' + formatRupiah(expenseTotal) : 'Rp0'}</span></div>
                 <div class="mb-1"><span class="text-muted">Total Penjualan:</span> ${formatRupiah(sales.total)}</div>
                 <div class="mb-1"><span class="text-muted">Tunai:</span> ${formatRupiah(sales.total_tunai)}</div>
                 <div class="mb-1"><span class="text-muted">QRIS:</span> ${formatRupiah(sales.total_qris)}</div>
@@ -1645,6 +1692,28 @@ async function showShiftDetail(shiftId) {
       </div>
       <h6 class="fw-bold mb-2">Transaksi dalam Shift Ini</h6>
     `;
+
+    if (expenses.length) {
+      html = html.replace('<h6 class="fw-bold mb-2">Transaksi dalam Shift Ini</h6>', `
+        <h6 class="fw-bold mb-2 text-danger"><i class="bi bi-cash-stack"></i> Pengeluaran Kas (${formatRupiah(expenseTotal)})</h6>
+        <div class="table-responsive mb-3">
+          <table class="table table-sm table-bordered">
+            <thead><tr><th>Waktu</th><th>Keterangan</th><th>Kasir</th><th>Nominal</th></tr></thead>
+            <tbody>
+              ${expenses.map(e => `
+                <tr>
+                  <td>${new Date(e.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</td>
+                  <td>${escapeHtml(e.description)}</td>
+                  <td>${escapeHtml(e.created_by || 'kasir')}</td>
+                  <td class="text-danger fw-semibold">-${formatRupiah(e.amount)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        <h6 class="fw-bold mb-2">Transaksi dalam Shift Ini</h6>
+      `);
+    }
 
     if (!shiftTrans.length) {
       html += '<p class="text-muted small">Belum ada transaksi</p>';
