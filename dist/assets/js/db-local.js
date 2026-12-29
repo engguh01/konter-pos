@@ -380,8 +380,121 @@ async function seedDefaults() {
         await idbPutOne('settings', { key: k, value: DEFAULT_SETTINGS[k] });
       }
     }
+    // Auto-seed data contoh khusus untuk Live Demo di GitHub Pages (*.github.io)
+    if (typeof window !== 'undefined' && window.location && window.location.hostname.endsWith('.github.io')) {
+      const pCount = await idbCount('products');
+      if (pCount === 0) {
+        await seedGithubPagesDemoData();
+      }
+    }
   }
   _seeded = true;
+}
+
+async function seedGithubPagesDemoData() {
+  try {
+    const now = new Date();
+    const p2 = n => String(n).padStart(2, '0');
+    const fmtAgo = (daysAgo, hh, mm) => {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo, hh, mm, 0);
+      return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:00`;
+    };
+
+    const cats = await idbGetAll('categories');
+    const catId = name => (cats.find(c => c.name === name) || {}).id || null;
+    let kpId = catId('Kartu Perdana');
+    if (!kpId) {
+      kpId = await idbAddOne('categories', { name: 'Kartu Perdana', is_device_tracked: 0, created_at: localNowISO() });
+    }
+
+    const demoProducts = [
+      { name: 'Voucher Telkomsel 6GB 5Hr', price: 17000, cost_price: 14500, stock: 24, category_id: catId('Voucher') },
+      { name: 'Voucher Axis 1.5GB 5Hr', price: 14500, cost_price: 12000, stock: 18, category_id: catId('Voucher') },
+      { name: 'Voucher Indosat 5GB 5Hr', price: 18500, cost_price: 15800, stock: 15, category_id: catId('Voucher') },
+      { name: 'Voucher Smartfren 8GB 7Hr', price: 22000, cost_price: 19000, stock: 2, category_id: catId('Voucher') },
+      { name: 'Hydrogel Vivan Bening', price: 30000, cost_price: 12000, stock: 16, category_id: catId('Hydrogel') },
+      { name: 'Hydrogel Vivan Matte Gaming', price: 50000, cost_price: 20000, stock: 11, category_id: catId('Hydrogel') },
+      { name: 'Hydrogel Olike Anti-Blue', price: 35000, cost_price: 15000, stock: 9, category_id: catId('Hydrogel') },
+      { name: 'Hydrogel Olike Privacy', price: 85000, cost_price: 38000, stock: 6, category_id: catId('Hydrogel') },
+      { name: 'Tempered Glass 9D Full', price: 25000, cost_price: 9000, stock: 20, category_id: catId('Tempered Glass') },
+      { name: 'Tempered Glass Anti Spy', price: 40000, cost_price: 16000, stock: 2, category_id: catId('Tempered Glass') },
+      { name: 'SP Telkomsel 7GB 30Hr', price: 38000, cost_price: 32000, stock: 8, category_id: kpId },
+      { name: 'Kabel Data Type-C Fast 3A', price: 25000, cost_price: 11000, stock: 12, category_id: catId('Aksesoris') },
+      { name: 'Adaptor Charger 20W PD', price: 65000, cost_price: 35000, stock: 3, category_id: catId('Aksesoris') }
+    ];
+
+    const created = [];
+    const tsNow = localNowISO();
+    for (const p of demoProducts) {
+      const id = await idbAddOne('products', Object.assign({ barcode: null, created_at: tsNow, updated_at: tsNow }, p));
+      created.push(Object.assign({ id }, p));
+    }
+
+    const shiftId = await idbAddOne('shifts', {
+      opening_cash: 200000,
+      opened_by: 'kasir',
+      opened_at: fmtAgo(0, 8, 0),
+      status: 'open'
+    });
+
+    const txSeeds = [
+      [5, 10, 15, 'tunai', [0, 4], ['', 'Redmi Note 12']],
+      [4, 14, 20, 'qris',  [5, 11], ['iPhone 13', '']],
+      [3, 11, 5,  'tunai', [1, 8], ['', 'Samsung A54']],
+      [2, 16, 40, 'qris',  [7, 12], ['iPhone 14 Pro', '']],
+      [1, 10, 45, 'tunai', [4, 0], ['Redmi Note 12', '']],
+      [0, 9,  12, 'tunai', [0, 4], ['', 'Redmi Note 13']],
+      [0, 10, 35, 'qris',  [5, 11], ['iPhone 13', '']],
+      [0, 11, 20, 'tunai', [1, 8], ['', 'Samsung A54']]
+    ];
+    for (const [daysAgo, hh, mm, pm, idxs, notes] of txSeeds) {
+      const createdAt = fmtAgo(daysAgo, hh, mm);
+      const items = idxs.map((idx, i) => ({
+        product_id: created[idx].id,
+        product_name: created[idx].name,
+        price: created[idx].price,
+        cost_price: created[idx].cost_price,
+        quantity: 1,
+        subtotal: created[idx].price,
+        note: notes[i] || ''
+      }));
+      const total = items.reduce((s, it) => s + it.subtotal, 0);
+      const paid = pm === 'tunai' ? Math.ceil(total / 10000) * 10000 : total;
+      const txId = await idbAddOne('transactions', {
+        total_amount: total,
+        discount: 0,
+        payment_method: pm,
+        paid_amount: paid,
+        change_amount: paid - total,
+        status: 'completed',
+        shift_id: shiftId,
+        cashier_username: 'kasir',
+        created_at: createdAt
+      });
+      for (const it of items) {
+        await idbAddOne('transaction_items', Object.assign({ transaction_id: txId }, it));
+        if (it.note) {
+          await idbAddOne('product_device_logs', {
+            product_id: it.product_id,
+            device_name: it.note,
+            device_key: normalizeDeviceKey(it.note),
+            usage_count: 1,
+            last_used_at: createdAt
+          });
+        }
+      }
+    }
+
+    await idbAddOne('shift_expenses', {
+      shift_id: shiftId,
+      amount: 25000,
+      description: 'Bayar paket COD lakban & tisu',
+      created_by: 'kasir',
+      created_at: fmtAgo(0, 10, 5)
+    });
+  } catch (e) {
+    console.warn('Demo seed warning:', e);
+  }
 }
 
 // ============================================================

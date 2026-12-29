@@ -10,8 +10,11 @@
 </p>
 
 <p align="center">
+  <a href="https://gesanika.github.io/konter-pos/">
+    <img src="https://img.shields.io/badge/Live%20Demo-Coba%20Sekarang-FF6B00?style=flat-square&logo=githubpages&logoColor=white" alt="Live Demo" />
+  </a>
   <a href="https://github.com/gesanika/konter-pos/releases/latest">
-    <img src="https://img.shields.io/github/v/release/gesanika/konter-pos?style=flat-square&color=FF6B00&label=Release" alt="Latest Release" />
+    <img src="https://img.shields.io/github/v/release/gesanika/konter-pos?style=flat-square&color=0F2744&label=Release" alt="Latest Release" />
   </a>
   <img src="https://img.shields.io/badge/Platform-Windows%20%2B%20Mobile%20LAN-0F2744?style=flat-square&logo=windows" alt="Windows + Mobile LAN" />
   <img src="https://img.shields.io/badge/Engine-Tauri%202%20%2B%20SQLite-0F2744?style=flat-square" alt="Tauri 2 + SQLite" />
@@ -22,6 +25,7 @@
 </p>
 
 <p align="center">
+  <a href="https://gesanika.github.io/konter-pos/"><strong>Live Demo</strong></a> •
   <a href="https://github.com/gesanika/konter-pos/releases/latest">Download Installer</a> •
   <a href="#tampilan-aplikasi">Tampilan Aplikasi</a> •
   <a href="#fitur-utama">Fitur Utama</a> •
