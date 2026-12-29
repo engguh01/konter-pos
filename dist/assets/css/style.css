@@ -2282,6 +2282,22 @@ body.has-offline-banner .pos-cart-items {
   border-radius: 6px;
 }
 
+/* Match exact height between Port LAN / Mobile Print fields and their action buttons */
+#setLanServerPort,
+#setMobilePrintMode {
+  height: 44px;
+}
+#btnApplyLan,
+#btnSaveMobilePrint {
+  height: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
 /* === SUPER-OPTIMIZED MOBILE UI (HP / Tablet <= 767px) === */
 @media (max-width: 767.98px) {
   html, body {

@@ -1,6 +1,6 @@
 [package]
 name = "konter-pos"
-version = "2.1.5"
+version = "2.1.6"
 description = "Aplikasi POS Offline untuk Konter HP (Voucher, Tempered Glass, Hydrogel)"
 authors = ["gesanika"]
 edition = "2021"

@@ -45,8 +45,8 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Pembaruan endpoint auto-updater langsung ke repositori resmi gesanika/konter-pos
-            - Pembaruan tautan rilis & dokumentasi ke github.com/gesanika/konter-pos
+            - Samakan tinggi persis (44px) tombol Terapkan dengan field Port LAN dan tombol Simpan dengan dropdown Mode Cetak HP di menu Pengaturan
+            - Dukungan auto-deploy Live Demo GitHub Pages (gesanika.github.io/konter-pos) setiap kali rilis baru diterbitkan
           releaseDraft: false
           prerelease: false
 
