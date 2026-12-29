@@ -120,3 +120,11 @@ npx tauri icon logo.png
 npm run dev     # mode development desktop
 npm run build   # build installer .exe & .msi
 ```
+
+---
+
+## Lisensi
+
+**All Rights Reserved** — Copyright © 2026 [engguh01](https://github.com/engguh01).
+
+Seluruh hak cipta atas kode sumber dan aset dalam repositori ini dilindungi. Anda diperbolehkan mengunduh dan menggunakan rilis aplikasi sebagaimana mestinya, namun dilarang menyalin, memodifikasi, mendistribusikan ulang, atau menggunakan kode sumber untuk keperluan komersial tanpa izin tertulis dari pemilik repositori.
