@@ -643,7 +643,7 @@ function applyDateFilter() {
 
 async function loadTransactionsTable() {
   try {
-    const data = await db.getTransactions(500);
+    const data = await db.getTransactions(5000);
     const prodCatMap = await buildProductCategoryLookup();
     transItemsMap = {};
     transItemsRawMap = {};
@@ -1027,8 +1027,9 @@ async function refundTransaction(id) {
   try {
     await db.refundTransaction(id);
     showToast('Transaksi berhasil direfund', 'success');
-    loadTransactionsTable(currentFilterFrom, currentFilterTo);
+    loadTransactionsTable();
     loadDashboard();
+    loadReportPreview();
   } catch (err) {
     showToast('Gagal refund: ' + err.message, 'error');
   }
@@ -1591,12 +1592,8 @@ async function showShiftDetail(shiftId) {
     if (!shift) { showToast('Shift tidak ditemukan', 'warning'); return; }
 
     const sales = await db.getShiftSales(shiftId);
-    const trans = await db.getTransactionsByDate(
-      toLocalDateString(shift.opened_at),
-      shift.closed_at ? toLocalDateString(shift.closed_at) : toLocalDateString(),
-      500
-    );
-    const shiftTrans = trans.filter(t => t.shift_id === shiftId && t.status === 'completed');
+    const trans = await db.getShiftTransactions(shiftId, 2000);
+    const shiftTrans = trans.filter(t => t.status === 'completed');
 
     const expectedCash = shift.opening_cash + sales.total_tunai;
     const diff = shift.difference !== null ? shift.difference : 0;

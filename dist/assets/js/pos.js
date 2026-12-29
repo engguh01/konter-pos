@@ -646,9 +646,11 @@ async function openShift() {
 async function showCloseShiftModal() {
   if (!currentShift) return;
 
-  const btn = document.querySelector('[onclick="showCloseShiftModal()"]');
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+  const btn = document.getElementById('btnTutupToko');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+  }
 
   try {
     const sales = await db.getShiftSales(currentShift.id);
@@ -690,8 +692,10 @@ async function showCloseShiftModal() {
   } catch (err) {
     showToast('Gagal memuat ringkasan shift: ' + err.message, 'error');
   } finally {
-    btn.disabled = false;
-    btn.innerHTML = '<i class="bi bi-lock"></i> <span class="d-none d-lg-inline">Tutup Toko</span>';
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-lock"></i> <span class="d-none d-lg-inline">Tutup Toko</span>';
+    }
   }
 }
 

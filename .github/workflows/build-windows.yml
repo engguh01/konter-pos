@@ -45,8 +45,8 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Hilangkan kedipan kotak putih (white flash) saat aplikasi pertama kali dibuka: window baru muncul setelah background #001d3d & frame pertama splash Lottie siap dirender
-            - Splash screen animasi logo Lottie (Gesanika Splash 60fps, full offline) kini diputar penuh dari frame 0 tanpa terpotong saat startup
+            - Jeda 3 detik otomatis antara cetak struk Original dan Copy (baik mode Direct Print ESC/POS maupun Dialog Printer) agar kasir sempat menyobek struk pertama, plus proteksi anti double-click cetak
+            - Perbaikan audit bug: chunking query batch item SQLite (aman untuk ribuan transaksi), akurasi filter akhir hari (.999Z), Daftar Transaksi memuat hingga 5.000 riwayat, detail Shift akurat via shift_id, tombol Tutup Toko POS, dan auto-refresh Laporan setelah refund
           releaseDraft: false
           prerelease: false
 

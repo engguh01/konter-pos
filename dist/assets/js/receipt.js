@@ -99,7 +99,17 @@ function setPageHeight(doc) {
   doc.head.appendChild(style);
 }
 
+let _isPrintingReceipt = false;
+
 async function printReceipt(transaction, items) {
+  if (_isPrintingReceipt) {
+    if (typeof showToast === 'function') {
+      showToast('Sedang mencetak struk sebelumnya, mohon tunggu...', 'warning');
+    }
+    return;
+  }
+  _isPrintingReceipt = true;
+
   // Jika berjalan di desktop Tauri & mode ESC/POS aktif -> kirim langsung ke printer thermal tanpa popup
   if (typeof db !== 'undefined' && db.isTauri && db.isTauri() && STORE_INFO.printerMode === 'escpos' && STORE_INFO.printerName) {
     try {
@@ -110,7 +120,7 @@ async function printReceipt(transaction, items) {
         hour: '2-digit',
         minute: '2-digit'
       });
-      const payload = {
+      const basePayload = {
         store_name: STORE_INFO.name || 'KONTER POS',
         store_address: STORE_INFO.address || '',
         store_phone: STORE_INFO.phone || '',
@@ -131,12 +141,27 @@ async function printReceipt(transaction, items) {
           subtotal: Number(it.subtotal || 0),
           note: it.note || ''
         })),
-        print_copy: !!STORE_INFO.printCopy,
+        print_copy: false,
+        is_copy: false,
         open_drawer: !!STORE_INFO.openDrawer,
         paper_size: STORE_INFO.paperSize || '58'
       };
-      await db.printEscposReceipt(STORE_INFO.printerName, payload);
-      if (typeof showToast === 'function') {
+
+      await db.printEscposReceipt(STORE_INFO.printerName, basePayload);
+
+      if (STORE_INFO.printCopy) {
+        if (typeof showToast === 'function') {
+          showToast('Struk Original dicetak. Mencetak Copy dalam 3 detik...', 'info');
+        }
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        await db.printEscposReceipt(STORE_INFO.printerName, Object.assign({}, basePayload, {
+          is_copy: true,
+          open_drawer: false
+        }));
+        if (typeof showToast === 'function') {
+          showToast('Struk Copy dicetak ke ' + STORE_INFO.printerName, 'success');
+        }
+      } else if (typeof showToast === 'function') {
         showToast('Struk dicetak ke ' + STORE_INFO.printerName, 'success');
       }
       return;
@@ -146,6 +171,8 @@ async function printReceipt(transaction, items) {
         showToast('Gagal direct print ESC/POS: ' + err, 'error');
       }
       return;
+    } finally {
+      _isPrintingReceipt = false;
     }
   }
 
@@ -186,27 +213,42 @@ async function printReceipt(transaction, items) {
   iframe.style.border = 'none';
   document.body.appendChild(iframe);
 
-  const win = iframe.contentWindow;
-  buildDoc(win.document, false);
-  setPageHeight(win.document);
-  win.focus();
-  win.print();
+  try {
+    const win = iframe.contentWindow;
+    buildDoc(win.document, false);
+    setPageHeight(win.document);
+    win.focus();
+    win.print();
 
-  if (STORE_INFO.printCopy) {
-    setTimeout(() => {
-      buildDoc(win.document, true);
-      setPageHeight(win.document);
-      win.focus();
-      win.print();
-
+    if (STORE_INFO.printCopy) {
+      if (typeof showToast === 'function') {
+        showToast('Mencetak Struk Copy dalam 3 detik...', 'info');
+      }
+      setTimeout(() => {
+        try {
+          buildDoc(win.document, true);
+          setPageHeight(win.document);
+          win.focus();
+          win.print();
+        } catch (e) {
+          console.error('Print copy error:', e);
+        } finally {
+          setTimeout(() => {
+            if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+            _isPrintingReceipt = false;
+          }, 2000);
+        }
+      }, 3000);
+    } else {
       setTimeout(() => {
         if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        _isPrintingReceipt = false;
       }, 2000);
-    }, 1000);
-  } else {
-    setTimeout(() => {
-      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-    }, 2000);
+    }
+  } catch (err) {
+    console.error('Print dialog error:', err);
+    if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+    _isPrintingReceipt = false;
   }
 }
 

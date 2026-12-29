@@ -639,7 +639,7 @@ const db = {
       const clauses = [];
       const vals = [];
       if (from) { vals.push(from + 'T00:00:00'); clauses.push('created_at >= $' + vals.length); }
-      if (to) { vals.push(to + 'T23:59:59'); clauses.push('created_at <= $' + vals.length); }
+      if (to) { vals.push(to + 'T23:59:59.999Z'); clauses.push('created_at <= $' + vals.length); }
       const where = clauses.length ? 'WHERE ' + clauses.join(' AND ') : '';
       vals.push(limit);
       return sqlSelect(`SELECT * FROM transactions ${where} ORDER BY created_at DESC LIMIT $${vals.length}`, vals);
@@ -647,7 +647,7 @@ const db = {
     const all = await idbGetAll('transactions');
     const result = all.filter(t => {
       if (from && t.created_at < from + 'T00:00:00') return false;
-      if (to && t.created_at > to + 'T23:59:59') return false;
+      if (to && t.created_at > to + 'T23:59:59.999Z') return false;
       return true;
     });
     result.sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
@@ -697,8 +697,15 @@ const db = {
   async getTransactionItemsBatch(transactionIds) {
     if (!transactionIds || !transactionIds.length) return [];
     if (isTauriEnv()) {
-      const placeholders = transactionIds.map((_, i) => '$' + (i + 1)).join(',');
-      return sqlSelect(`SELECT * FROM transaction_items WHERE transaction_id IN (${placeholders}) ORDER BY id ASC`, transactionIds);
+      const CHUNK_SIZE = 400;
+      const results = [];
+      for (let i = 0; i < transactionIds.length; i += CHUNK_SIZE) {
+        const chunk = transactionIds.slice(i, i + CHUNK_SIZE);
+        const placeholders = chunk.map((_, idx) => '$' + (idx + 1)).join(',');
+        const rows = await sqlSelect(`SELECT * FROM transaction_items WHERE transaction_id IN (${placeholders}) ORDER BY id ASC`, chunk);
+        results.push(...rows);
+      }
+      return results;
     }
     const all = await idbGetAll('transaction_items');
     const idSet = {};
@@ -890,7 +897,7 @@ const db = {
   },
 
   async getDailySales(date) {
-    return db.getSalesSummary(date + 'T00:00:00', date + 'T23:59:59');
+    return db.getSalesSummary(date + 'T00:00:00', date + 'T23:59:59.999Z');
   },
 
   // ── Shifts ──

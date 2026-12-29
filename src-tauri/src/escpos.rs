@@ -33,6 +33,8 @@ pub struct ReceiptPayload {
     #[serde(default)]
     pub print_copy: bool,
     #[serde(default)]
+    pub is_copy: bool,
+    #[serde(default)]
     pub open_drawer: bool,
     #[serde(default = "default_paper_size")]
     pub paper_size: String,
@@ -178,12 +180,12 @@ fn push_receipt_body(buf: &mut Vec<u8>, p: &ReceiptPayload, is_copy: bool) {
 
 pub fn build_receipt_bytes(payload: &ReceiptPayload) -> Vec<u8> {
     let mut buf = Vec::with_capacity(512);
-    if payload.open_drawer {
-        // Kick RJ11 cash drawer: ESC p 0 25 250
+    if payload.open_drawer && !payload.is_copy {
+        // Kick RJ11 cash drawer only on Original receipt: ESC p 0 25 250
         buf.extend_from_slice(&[0x1B, 0x70, 0x00, 0x19, 0xFA]);
     }
-    push_receipt_body(&mut buf, payload, false);
-    if payload.print_copy {
+    push_receipt_body(&mut buf, payload, payload.is_copy);
+    if payload.print_copy && !payload.is_copy {
         push_receipt_body(&mut buf, payload, true);
     }
     buf
