@@ -1928,8 +1928,103 @@ async function loadSettingsPage() {
       ? new Date(s.auto_backup_last_at).toLocaleString('id-ID')
       : 'Belum pernah';
     toggleAutoBackupFields();
+
+    // Mobile print mode (per-device localStorage)
+    const mobSel = document.getElementById('setMobilePrintMode');
+    if (mobSel) {
+      mobSel.value = localStorage.getItem('konter_mobile_print_mode') || 'pc_lan';
+    }
+
+    // LAN Mobile Server settings
+    const lanToggle = document.getElementById('setLanServerEnabled');
+    const lanPort = document.getElementById('setLanServerPort');
+    const lanBtn = document.getElementById('btnApplyLan');
+    if (lanToggle && lanPort) {
+      lanToggle.checked = s.lan_server_enabled === '1';
+      lanPort.value = s.lan_server_port || '8787';
+      lanToggle.disabled = !isDesktop;
+      lanPort.disabled = !isDesktop;
+      if (lanBtn) lanBtn.disabled = !isDesktop;
+      await refreshLanServerUI();
+    }
   } catch (err) {
     console.error('Load settings error:', err);
+  }
+}
+
+function saveMobilePrintMode(showMsg) {
+  const sel = document.getElementById('setMobilePrintMode');
+  if (!sel) return;
+  localStorage.setItem('konter_mobile_print_mode', sel.value || 'pc_lan');
+  if (showMsg) {
+    showToast('Mode cetak HP disimpan', 'success');
+  }
+}
+
+async function refreshLanServerUI() {
+  const box = document.getElementById('lanStatusBox');
+  const urlEl = document.getElementById('lanUrlText');
+  const qrEl = document.getElementById('lanQrContainer');
+  if (!box || !urlEl || !qrEl) return;
+  try {
+    const st = await db.getLanServerStatus();
+    if (st && st.running && st.url) {
+      box.classList.remove('d-none');
+      urlEl.textContent = st.url;
+      qrEl.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(qrEl, {
+          text: st.url,
+          width: 148,
+          height: 148,
+          colorDark: '#0F2744',
+          colorLight: '#ffffff'
+        });
+      }
+    } else {
+      box.classList.add('d-none');
+      qrEl.innerHTML = '';
+    }
+  } catch (err) {
+    console.warn('LAN status error:', err);
+  }
+}
+
+async function applyLanServerSettings() {
+  if (!db.isTauri()) {
+    showToast('Server LAN hanya dapat dikontrol dari aplikasi PC', 'warning');
+    return;
+  }
+  const enabled = document.getElementById('setLanServerEnabled').checked;
+  const port = Math.min(65535, Math.max(1024, parseInt(document.getElementById('setLanServerPort').value, 10) || 8787));
+  document.getElementById('setLanServerPort').value = String(port);
+  try {
+    await db.saveSettings({
+      lan_server_enabled: enabled ? '1' : '0',
+      lan_server_port: String(port)
+    });
+    if (enabled) {
+      const st = await db.startLanServer(port);
+      showToast('Server LAN aktif di ' + st.url, 'success');
+    } else {
+      await db.stopLanServer();
+      showToast('Server LAN dimatikan', 'info');
+    }
+    await refreshLanServerUI();
+  } catch (err) {
+    showToast('Gagal mengatur server LAN: ' + err, 'error');
+    document.getElementById('setLanServerEnabled').checked = false;
+    await refreshLanServerUI();
+  }
+}
+
+function copyLanUrl() {
+  const txt = document.getElementById('lanUrlText')?.textContent || '';
+  if (!txt) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => showToast('Link LAN disalin: ' + txt, 'success'));
+  } else {
+    showToast('URL: ' + txt, 'info');
   }
 }
 

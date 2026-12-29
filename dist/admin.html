@@ -2,7 +2,10 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>KONTER POS - Admin Panel</title>
   <link rel="icon" type="image/png" href="icons/logo.png">
   <link rel="manifest" href="manifest.json">
@@ -579,10 +582,72 @@
                 </div>
               </div>
             </div>
+
+            <!-- Pengaturan Cetak Khusus Perangkat HP / Mobile -->
+            <div class="card card-naga mt-3">
+              <div class="card-header"><i class="bi bi-phone"></i> Mode Cetak dari HP / Mobile (Per Perangkat)</div>
+              <div class="card-body">
+                <div class="row g-2 align-items-end">
+                  <div class="col-md-8">
+                    <label class="form-label small mb-1">Pilihan Printer saat Buka di HP</label>
+                    <select id="setMobilePrintMode" class="form-select form-select-sm" onchange="saveMobilePrintMode()">
+                      <option value="pc_lan">Cetak ke Printer PC (via WiFi/LAN)</option>
+                      <option value="rawbt">Bluetooth HP (via RawBT Android)</option>
+                      <option value="dialog">Dialog Print Browser HP</option>
+                    </select>
+                  </div>
+                  <div class="col-md-4">
+                    <button class="btn btn-sm btn-outline-primary w-100" type="button" onclick="saveMobilePrintMode(true)">
+                      <i class="bi bi-check-lg"></i> Simpan
+                    </button>
+                  </div>
+                </div>
+                <div class="form-text small mt-2">
+                  Pengaturan ini disimpan khusus di HP masing-masing (tidak mengubah printer PC). Untuk <strong>Bluetooth HP</strong> di Android, cukup pasang aplikasi gratis <strong>RawBT</strong> dari Play Store dan pairing printer thermal Bluetooth Anda.
+                </div>
+              </div>
+            </div>
           </div>
 
           <div class="col-lg-5">
             <div class="card card-naga">
+              <div class="card-header"><i class="bi bi-wifi"></i> Akses HP / Jaringan Lokal (LAN)</div>
+              <div class="card-body">
+                <div class="form-check form-switch mb-2">
+                  <input class="form-check-input" type="checkbox" id="setLanServerEnabled" onchange="applyLanServerSettings()">
+                  <label class="form-check-label fw-semibold" for="setLanServerEnabled">Aktifkan Akses dari HP (WiFi Sama)</label>
+                </div>
+                <div class="row g-2 align-items-end mb-2">
+                  <div class="col-6">
+                    <label class="form-label small mb-1">Port LAN</label>
+                    <input type="number" id="setLanServerPort" class="form-control form-control-sm" value="8787" min="1024" max="65535">
+                  </div>
+                  <div class="col-6">
+                    <button class="btn btn-sm btn-primary w-100" type="button" id="btnApplyLan" onclick="applyLanServerSettings()">
+                      <i class="bi bi-arrow-repeat"></i> Terapkan
+                    </button>
+                  </div>
+                </div>
+                <div id="lanStatusBox" class="p-2 bg-light rounded border small d-none">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="badge bg-success"><i class="bi bi-broadcast"></i> Server LAN Aktif</span>
+                    <button class="btn btn-xs btn-outline-primary py-0 px-2" type="button" onclick="copyLanUrl()">
+                      <i class="bi bi-clipboard"></i> Salin
+                    </button>
+                  </div>
+                  <div class="font-monospace fw-bold text-primary text-break mb-2" id="lanUrlText"></div>
+                  <div class="text-center py-2 bg-white rounded border">
+                    <div id="lanQrContainer" class="d-inline-block"></div>
+                    <div class="small text-muted mt-1">Scan QR pakai kamera HP (WiFi sama)</div>
+                  </div>
+                </div>
+                <div id="lanInfoNote" class="form-text small mt-2">
+                  Buka POS Kasir & Admin langsung dari browser HP di WiFi yang sama (real-time ke database PC). Jika Windows Firewall meminta izin, klik <strong>Allow</strong>.
+                </div>
+              </div>
+            </div>
+
+            <div class="card card-naga mt-3">
               <div class="card-header">Database Lokal (Offline)</div>
               <div class="card-body">
                 <p class="small text-muted mb-1">Lokasi Database:</p>
@@ -839,6 +904,7 @@
   <script src="assets/js/toast.js"></script>
   <script src="assets/js/receipt.js"></script>
   <script src="assets/js/auth.js"></script>
+  <script src="assets/js/qrcode.min.js"></script>
   <script src="assets/js/admin.js"></script>
   <script>
     if (!db.isTauri() && 'serviceWorker' in navigator) {

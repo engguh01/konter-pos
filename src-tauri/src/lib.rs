@@ -1,4 +1,5 @@
 mod escpos;
+mod lan_server;
 
 use serde::Serialize;
 use std::fs;
@@ -10,7 +11,7 @@ use tauri_plugin_updater::UpdaterExt;
 
 const DB_FILENAME: &str = "konter_pos.db";
 
-fn resolve_db_path(app: &AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn resolve_db_path(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .app_config_dir()
@@ -426,7 +427,10 @@ pub fn run() {
             install_app_update,
             escpos::list_printers,
             escpos::print_escpos_receipt,
-            escpos::test_escpos_printer
+            escpos::test_escpos_printer,
+            lan_server::start_lan_server,
+            lan_server::stop_lan_server,
+            lan_server::get_lan_server_status
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

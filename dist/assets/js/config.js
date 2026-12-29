@@ -1,6 +1,6 @@
 // KONTER POS — Konfigurasi & Helper
 
-const APP_VERSION = 'v2.0.20';
+const APP_VERSION = 'v2.1.0';
 
 // Info toko dinamis (di-load dari database settings)
 let STORE_INFO = {
@@ -35,6 +35,11 @@ async function loadStoreInfo() {
         openDrawer: s.open_drawer === '1'
       };
       applyStoreBranding();
+      if (db.isTauri && db.isTauri() && s.lan_server_enabled === '1' && db.startLanServer) {
+        db.startLanServer(parseInt(s.lan_server_port, 10) || 8787).catch(function (e) {
+          console.warn('Auto-start LAN server warning:', e);
+        });
+      }
     }
   } catch (e) {
     console.warn('Gagal memuat pengaturan toko:', e);

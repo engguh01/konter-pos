@@ -101,6 +101,83 @@ function setPageHeight(doc) {
 
 let _isPrintingReceipt = false;
 
+function buildEscposBytesJS(payload, isCopy) {
+  const lw = String(payload.paper_size || '58').trim() === '80' ? 48 : 32;
+  const bytes = [];
+  const push = arr => { for (let i = 0; i < arr.length; i++) bytes.push(arr[i]); };
+  const clean = s => String(s || '').replace(/[^\x20-\x7E]/g, ' ');
+  const pushText = s => {
+    const t = clean(s);
+    for (let i = 0; i < t.length; i++) bytes.push(t.charCodeAt(i));
+  };
+  const fmtRp = v => {
+    const n = Number(v || 0);
+    return (n < 0 ? '-Rp' : 'Rp') + Math.abs(n).toLocaleString('id-ID');
+  };
+  const lr = (left, right) => {
+    const l = clean(left);
+    const r = clean(right);
+    if (l.length + r.length + 1 <= lw) {
+      return l + ' '.repeat(lw - l.length - r.length) + r + '\n';
+    }
+    return l.slice(0, Math.max(0, lw - r.length - 1)) + ' ' + r + '\n';
+  };
+  const divider = '-'.repeat(lw) + '\n';
+
+  push([0x1B, 0x40]); // Init
+  push([0x1B, 0x61, 0x01]); // Center
+  if (isCopy) {
+    push([0x1B, 0x45, 0x01]);
+    pushText('*** COPY ***\n');
+    push([0x1B, 0x45, 0x00]);
+  }
+  push([0x1B, 0x21, 0x18]);
+  pushText((payload.store_name || 'KONTER POS') + '\n');
+  push([0x1B, 0x21, 0x00]);
+  if (payload.store_address) pushText(payload.store_address + '\n');
+  if (payload.store_phone) pushText(payload.store_phone + '\n');
+  pushText(divider);
+  pushText(payload.date_str + '\n');
+  pushText('#' + String(payload.transaction_id).padStart(6, '0') + '\n');
+  pushText(divider);
+
+  push([0x1B, 0x61, 0x00]); // Left
+  (payload.items || []).forEach(it => {
+    pushText((it.product_name || '') + '\n');
+    if (it.note) pushText('  HP: ' + it.note + '\n');
+    pushText(lr('  ' + it.quantity + ' x ' + fmtRp(it.price), fmtRp(it.subtotal)));
+  });
+
+  pushText(divider);
+  pushText(lr('Subtotal', fmtRp(payload.subtotal)));
+  if (payload.discount > 0) pushText(lr('Diskon', fmtRp(payload.discount)));
+  push([0x1B, 0x45, 0x01]);
+  pushText(lr('TOTAL', fmtRp(payload.total_amount)));
+  push([0x1B, 0x45, 0x00]);
+  pushText(divider);
+  pushText(lr('Bayar (' + String(payload.payment_method || 'tunai').toUpperCase() + ')', fmtRp(payload.paid_amount)));
+  pushText(lr('Kembali', fmtRp(payload.change_amount)));
+  pushText(divider);
+
+  push([0x1B, 0x61, 0x01]); // Center footer
+  if (payload.footer_1) {
+    push([0x1B, 0x45, 0x01]);
+    pushText(payload.footer_1 + '\n');
+    push([0x1B, 0x45, 0x00]);
+  }
+  if (payload.footer_2) pushText(payload.footer_2 + '\n');
+  push([0x1B, 0x64, 0x04]); // Feed 4 lines
+  push([0x1D, 0x56, 0x42, 0x00]); // Partial cut
+
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function sendToRawBT(base64Escpos) {
+  window.location.href = 'rawbt:base64,' + base64Escpos;
+}
+
 async function printReceipt(transaction, items) {
   if (_isPrintingReceipt) {
     if (typeof showToast === 'function') {
@@ -110,43 +187,80 @@ async function printReceipt(transaction, items) {
   }
   _isPrintingReceipt = true;
 
-  // Jika berjalan di desktop Tauri & mode ESC/POS aktif -> kirim langsung ke printer thermal tanpa popup
-  if (typeof db !== 'undefined' && db.isTauri && db.isTauri() && STORE_INFO.printerMode === 'escpos' && STORE_INFO.printerName) {
-    try {
-      const dateStr = new Date(transaction.created_at).toLocaleString('id-ID', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      });
-      const basePayload = {
-        store_name: STORE_INFO.name || 'KONTER POS',
-        store_address: STORE_INFO.address || '',
-        store_phone: STORE_INFO.phone || '',
-        footer_1: STORE_INFO.footer1 || '',
-        footer_2: STORE_INFO.footer2 || '',
-        transaction_id: Number(transaction.id) || 0,
-        date_str: dateStr,
-        payment_method: transaction.payment_method || 'tunai',
-        subtotal: Number(transaction.total_amount || 0) + Number(transaction.discount || 0),
-        discount: Number(transaction.discount || 0),
-        total_amount: Number(transaction.total_amount || 0),
-        paid_amount: Number(transaction.paid_amount || 0),
-        change_amount: Number(transaction.change_amount || 0),
-        items: (items || []).map(it => ({
-          product_name: it.product_name || '',
-          price: Number(it.price || 0),
-          quantity: Number(it.quantity || 1),
-          subtotal: Number(it.subtotal || 0),
-          note: it.note || ''
-        })),
-        print_copy: false,
-        is_copy: false,
-        open_drawer: !!STORE_INFO.openDrawer,
-        paper_size: STORE_INFO.paperSize || '58'
-      };
+  const isDesktop = typeof db !== 'undefined' && db.isTauri && db.isTauri();
+  const isLan = typeof db !== 'undefined' && db.isLan && db.isLan();
+  const mobileMode = localStorage.getItem('konter_mobile_print_mode') || 'pc_lan';
 
+  const buildEscposPayload = () => {
+    const dateStr = new Date(transaction.created_at).toLocaleString('id-ID', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+    return {
+      store_name: STORE_INFO.name || 'KONTER POS',
+      store_address: STORE_INFO.address || '',
+      store_phone: STORE_INFO.phone || '',
+      footer_1: STORE_INFO.footer1 || '',
+      footer_2: STORE_INFO.footer2 || '',
+      transaction_id: Number(transaction.id) || 0,
+      date_str: dateStr,
+      payment_method: transaction.payment_method || 'tunai',
+      subtotal: Number(transaction.total_amount || 0) + Number(transaction.discount || 0),
+      discount: Number(transaction.discount || 0),
+      total_amount: Number(transaction.total_amount || 0),
+      paid_amount: Number(transaction.paid_amount || 0),
+      change_amount: Number(transaction.change_amount || 0),
+      items: (items || []).map(it => ({
+        product_name: it.product_name || '',
+        price: Number(it.price || 0),
+        quantity: Number(it.quantity || 1),
+        subtotal: Number(it.subtotal || 0),
+        note: it.note || ''
+      })),
+      print_copy: false,
+      is_copy: false,
+      open_drawer: !!STORE_INFO.openDrawer,
+      paper_size: STORE_INFO.paperSize || '58'
+    };
+  };
+
+  // Mode 1: Bluetooth HP via RawBT Android (ketika dibuka di browser HP/mobile)
+  if (!isDesktop && mobileMode === 'rawbt') {
+    try {
+      const basePayload = buildEscposPayload();
+      sendToRawBT(buildEscposBytesJS(basePayload, false));
+      if (STORE_INFO.printCopy) {
+        if (typeof showToast === 'function') {
+          showToast('Struk Original dikirim ke RawBT. Copy dalam 3 detik...', 'info');
+        }
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        sendToRawBT(buildEscposBytesJS(basePayload, true));
+        if (typeof showToast === 'function') {
+          showToast('Struk Copy dikirim ke RawBT Bluetooth', 'success');
+        }
+      } else if (typeof showToast === 'function') {
+        showToast('Struk dikirim ke RawBT Bluetooth', 'success');
+      }
+      return;
+    } catch (err) {
+      console.error('RawBT print error:', err);
+      if (typeof showToast === 'function') showToast('Gagal kirim ke RawBT: ' + err, 'error');
+      return;
+    } finally {
+      _isPrintingReceipt = false;
+    }
+  }
+
+  // Mode 2: Direct Print ESC/POS (Desktop PC Tauri ATAU dari HP -> Printer PC via LAN)
+  const usePcEscpos = (isDesktop && STORE_INFO.printerMode === 'escpos' && STORE_INFO.printerName)
+    || (isLan && mobileMode === 'pc_lan' && STORE_INFO.printerName);
+
+  if (usePcEscpos) {
+    try {
+      const basePayload = buildEscposPayload();
       await db.printEscposReceipt(STORE_INFO.printerName, basePayload);
 
       if (STORE_INFO.printCopy) {

@@ -960,6 +960,20 @@ async function downloadBackup() {
   await saveWorkbookXLSX(wb, `${storeSlug}-backup-${dateStr}.xlsx`);
 }
 
+function showMobilePrintModal() {
+  const sel = document.getElementById('posMobilePrintMode');
+  if (sel) sel.value = localStorage.getItem('konter_mobile_print_mode') || 'pc_lan';
+  new bootstrap.Modal(document.getElementById('mobilePrintModal')).show();
+}
+
+function savePosMobilePrintMode() {
+  const sel = document.getElementById('posMobilePrintMode');
+  if (!sel) return;
+  localStorage.setItem('konter_mobile_print_mode', sel.value || 'pc_lan');
+  bootstrap.Modal.getInstance(document.getElementById('mobilePrintModal'))?.hide();
+  showToast('Mode cetak HP disimpan', 'success');
+}
+
 // Auto-update check from POS header (Tauri desktop)
 async function checkPosUpdate() {
   const btn = document.getElementById('btnPosUpdate');
@@ -996,6 +1010,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (db.isTauri()) {
     const upBtn = document.getElementById('btnPosUpdate');
     if (upBtn) upBtn.classList.remove('d-none');
+  } else {
+    const mpBtn = document.getElementById('btnMobilePrint');
+    if (mpBtn) mpBtn.classList.remove('d-none');
   }
   try {
     await db.init();

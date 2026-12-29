@@ -22,7 +22,9 @@ const DEFAULT_SETTINGS = {
   auto_backup_interval: 'daily',
   auto_backup_time: '21:00',
   auto_backup_keep: '14',
-  auto_backup_last_at: ''
+  auto_backup_last_at: '',
+  lan_server_enabled: '0',
+  lan_server_port: '8787'
 };
 
 const DEFAULT_CATEGORIES = [
@@ -72,18 +74,60 @@ function localNowISO() {
 }
 
 // ============================================================
-// SQLITE DRIVER (TAURI 2)
+// SQLITE DRIVER (TAURI 2 DESKTOP + LAN MOBILE CLIENT)
 // ============================================================
 let _sqliteReady = false;
+let _lanChecked = false;
+let _isLanMode = false;
+
+async function detectLanMode() {
+  if (_lanChecked) return _isLanMode;
+  _lanChecked = true;
+  if (isTauriEnv()) return false;
+  if (typeof window === 'undefined' || !window.location || !window.location.protocol.startsWith('http')) {
+    return false;
+  }
+  try {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 1800) : null;
+    const resp = await fetch('/api/ping', { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+    if (timer) clearTimeout(timer);
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data && data.ok && data.mode === 'lan') {
+        _isLanMode = true;
+      }
+    }
+  } catch (_) {
+    _isLanMode = false;
+  }
+  return _isLanMode;
+}
+
+function useSqlBackend() {
+  return isTauriEnv() || _isLanMode;
+}
 
 async function sqlInit() {
   if (_sqliteReady) return;
-  await tauriInvoke('plugin:sql|load', { db: SQLITE_DB });
+  if (isTauriEnv()) {
+    await tauriInvoke('plugin:sql|load', { db: SQLITE_DB });
+  }
   _sqliteReady = true;
 }
 
 async function sqlSelect(query, values) {
   await sqlInit();
+  if (_isLanMode && !isTauriEnv()) {
+    const resp = await fetch('/api/sql/select', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, values: values || [] })
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || 'Gagal query server LAN');
+    return data;
+  }
   return tauriInvoke('plugin:sql|select', {
     db: SQLITE_DB,
     query: query,
@@ -93,6 +137,19 @@ async function sqlSelect(query, values) {
 
 async function sqlExecute(query, values) {
   await sqlInit();
+  if (_isLanMode && !isTauriEnv()) {
+    const resp = await fetch('/api/sql/execute', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, values: values || [] })
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || 'Gagal eksekusi server LAN');
+    return {
+      rowsAffected: data.rowsAffected || 0,
+      lastInsertId: data.lastInsertId || 0
+    };
+  }
   const res = await tauriInvoke('plugin:sql|execute', {
     db: SQLITE_DB,
     query: query,
@@ -219,7 +276,7 @@ async function seedDefaults() {
   const kasirHash = await sha256('kasir');
   const now = localNowISO();
 
-  if (isTauriEnv()) {
+  if (useSqlBackend()) {
     const uCount = await sqlSelect('SELECT COUNT(*) as cnt FROM users');
     if (!uCount.length || uCount[0].cnt === 0) {
       await sqlExecute(
@@ -261,8 +318,13 @@ const db = {
     return isTauriEnv();
   },
 
+  isLan() {
+    return _isLanMode;
+  },
+
   async init() {
-    if (isTauriEnv()) {
+    await detectLanMode();
+    if (useSqlBackend()) {
       await sqlInit();
     } else {
       await openIDB();
@@ -273,7 +335,7 @@ const db = {
   // ── Settings ──
   async getSettings() {
     const result = Object.assign({}, DEFAULT_SETTINGS);
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       const rows = await sqlSelect('SELECT key, value FROM settings');
       rows.forEach(r => { result[r.key] = r.value; });
     } else {
@@ -285,7 +347,7 @@ const db = {
 
   async saveSettings(updates) {
     const keys = Object.keys(updates);
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       for (const k of keys) {
         const val = updates[k] == null ? '' : String(updates[k]);
         await sqlExecute(
@@ -304,7 +366,7 @@ const db = {
 
   // ── Categories ──
   async getCategories() {
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       return sqlSelect('SELECT id, name, is_device_tracked, created_at FROM categories ORDER BY id ASC');
     }
     const all = await idbGetAll('categories');
@@ -318,7 +380,7 @@ const db = {
     const tracked = isDeviceTracked ? 1 : 0;
     const now = localNowISO();
 
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       const res = await sqlExecute(
         'INSERT INTO categories (name, is_device_tracked, created_at) VALUES ($1, $2, $3)',
         [clean, tracked, now]
@@ -337,7 +399,7 @@ const db = {
     const clean = updates.name !== undefined ? String(updates.name).trim() : undefined;
     const tracked = updates.is_device_tracked !== undefined ? (updates.is_device_tracked ? 1 : 0) : undefined;
 
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       const existing = await sqlSelect('SELECT * FROM categories WHERE id = $1', [id]);
       if (!existing.length) throw new Error('Kategori tidak ditemukan');
       const nextName = clean !== undefined ? clean : existing[0].name;
@@ -354,7 +416,7 @@ const db = {
   },
 
   async deleteCategory(id) {
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       await sqlExecute('UPDATE products SET category_id = NULL WHERE category_id = $1', [id]);
       await sqlExecute('DELETE FROM categories WHERE id = $1', [id]);
       return true;
@@ -373,7 +435,7 @@ const db = {
   // ── Product Device Logs (Auto-Tag Persamaan Tipe HP) ──
   async getAllDeviceLogsMap() {
     let logs;
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       logs = await sqlSelect(
         'SELECT id, product_id, device_name, device_key, usage_count, last_used_at FROM product_device_logs ORDER BY usage_count DESC, last_used_at DESC'
       );
@@ -390,7 +452,7 @@ const db = {
   },
 
   async getProductDeviceLogs(productId) {
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       return sqlSelect(
         'SELECT id, product_id, device_name, device_key, usage_count, last_used_at FROM product_device_logs WHERE product_id = $1 ORDER BY usage_count DESC, last_used_at DESC',
         [productId]
@@ -407,7 +469,7 @@ const db = {
     if (!productId || !key) return null;
     const now = localNowISO();
 
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       await sqlExecute(
         `INSERT INTO product_device_logs (product_id, device_name, device_key, usage_count, last_used_at)
          VALUES ($1, $2, $3, 1, $4)
@@ -436,7 +498,7 @@ const db = {
   },
 
   async deleteProductDeviceLog(logId) {
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       await sqlExecute('DELETE FROM product_device_logs WHERE id = $1', [logId]);
       return true;
     }
@@ -454,7 +516,7 @@ const db = {
     cats.forEach(c => { catMap[c.id] = c; });
 
     let all;
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       all = includeDeleted
         ? await sqlSelect('SELECT * FROM products ORDER BY name COLLATE NOCASE ASC')
         : await sqlSelect('SELECT * FROM products WHERE COALESCE(is_deleted, 0) = 0 ORDER BY name COLLATE NOCASE ASC');
@@ -503,7 +565,7 @@ const db = {
 
   async getProduct(id) {
     let p;
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       const rows = await sqlSelect('SELECT * FROM products WHERE id = $1', [id]);
       p = rows[0] || null;
     } else {
@@ -525,7 +587,7 @@ const db = {
     const barcode = cleanBarcode(data.barcode);
     const now = localNowISO();
 
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       try {
         const res = await sqlExecute(
           'INSERT INTO products (name, price, cost_price, stock, category_id, barcode, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
@@ -561,7 +623,7 @@ const db = {
 
   async updateProduct(id, updates) {
     const now = localNowISO();
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       const rows = await sqlSelect('SELECT * FROM products WHERE id = $1', [id]);
       if (!rows.length) throw new Error('Produk tidak ditemukan');
       const cur = rows[0];
@@ -611,7 +673,7 @@ const db = {
 
   async deleteProduct(id) {
     const now = localNowISO();
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       // Soft delete: sembunyikan dari POS & katalog, tapi jaga relasi kategori di riwayat transaksi
       await sqlExecute('UPDATE products SET is_deleted = 1, barcode = NULL, updated_at = $1 WHERE id = $2', [now, id]);
       return true;
@@ -630,7 +692,7 @@ const db = {
   async getTransactions(limit, offset) {
     limit = limit || 50;
     offset = offset || 0;
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       return sqlSelect('SELECT * FROM transactions ORDER BY created_at DESC LIMIT $1 OFFSET $2', [limit, offset]);
     }
     const all = await idbGetAll('transactions');
@@ -640,7 +702,7 @@ const db = {
 
   async getTransactionsByDate(from, to, limit) {
     limit = limit || 5000;
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       const clauses = [];
       const vals = [];
       if (from) { vals.push(from + 'T00:00:00'); clauses.push('created_at >= $' + vals.length); }
@@ -660,7 +722,7 @@ const db = {
   },
 
   async getTransaction(id) {
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       const rows = await sqlSelect('SELECT * FROM transactions WHERE id = $1', [id]);
       return rows[0] || null;
     }
@@ -670,7 +732,7 @@ const db = {
   async getShiftTransactions(shiftId, limit) {
     limit = limit || 50;
     let txs;
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       txs = await sqlSelect(
         'SELECT * FROM transactions WHERE shift_id = $1 ORDER BY created_at DESC LIMIT $2',
         [shiftId, limit]
@@ -691,7 +753,7 @@ const db = {
   },
 
   async getTransactionItems(transactionId) {
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       return sqlSelect('SELECT * FROM transaction_items WHERE transaction_id = $1 ORDER BY id ASC', [transactionId]);
     }
     const all = await idbGetAllByIndex('transaction_items', 'idx_transaction_id', transactionId);
@@ -701,7 +763,7 @@ const db = {
 
   async getTransactionItemsBatch(transactionIds) {
     if (!transactionIds || !transactionIds.length) return [];
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       const CHUNK_SIZE = 400;
       const results = [];
       for (let i = 0; i < transactionIds.length; i += CHUNK_SIZE) {
@@ -732,7 +794,7 @@ const db = {
     } = opts;
     const createdAt = _queuedAt || localNowISO();
 
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       const txRes = await sqlExecute(
         `INSERT INTO transactions (total_amount, discount, payment_method, paid_amount, change_amount, status, shift_id, cashier_username, created_at)
          VALUES ($1, $2, $3, $4, $5, 'completed', $6, $7, $8)`,
@@ -838,7 +900,7 @@ const db = {
   },
 
   async refundTransaction(id) {
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       const rows = await sqlSelect('SELECT * FROM transactions WHERE id = $1', [id]);
       if (!rows.length) throw new Error('Transaksi tidak ditemukan');
       const trans = rows[0];
@@ -886,7 +948,7 @@ const db = {
   },
 
   async getSalesSummary(startDate, endDate) {
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       const clauses = ["status = 'completed'"];
       const vals = [];
       if (startDate) { vals.push(startDate); clauses.push('created_at >= $' + vals.length); }
@@ -912,7 +974,7 @@ const db = {
       throw new Error('Sudah ada shift yang terbuka. Tutup shift sebelumnya terlebih dahulu.');
     }
     const now = localNowISO();
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       const res = await sqlExecute(
         "INSERT INTO shifts (opening_cash, opened_by, opened_at, status) VALUES ($1, $2, $3, 'open')",
         [openingCash, openedBy, now]
@@ -930,7 +992,7 @@ const db = {
     ]);
     const now = localNowISO();
 
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       const rows = await sqlSelect('SELECT * FROM shifts WHERE id = $1', [shiftId]);
       if (!rows.length) throw new Error('Shift tidak ditemukan');
       const shift = rows[0];
@@ -978,7 +1040,7 @@ const db = {
     const by = createdBy || 'kasir';
     const now = localNowISO();
 
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       const res = await sqlExecute(
         'INSERT INTO shift_expenses (shift_id, amount, description, created_by, created_at) VALUES ($1, $2, $3, $4, $5)',
         [shiftId, amt, desc, by, now]
@@ -997,7 +1059,7 @@ const db = {
 
   async getShiftExpenses(shiftId) {
     if (!shiftId) return [];
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       return sqlSelect('SELECT * FROM shift_expenses WHERE shift_id = $1 ORDER BY created_at DESC', [shiftId]);
     }
     const rows = await idbGetAllByIndex('shift_expenses', 'idx_shift_id', shiftId);
@@ -1011,7 +1073,7 @@ const db = {
   },
 
   async deleteShiftExpense(id) {
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       await sqlExecute('DELETE FROM shift_expenses WHERE id = $1', [id]);
       return true;
     }
@@ -1021,7 +1083,7 @@ const db = {
 
   async getExpensesByDate(from, to, limit) {
     limit = limit || 5000;
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       const clauses = [];
       const vals = [];
       if (from) { vals.push(from + 'T00:00:00'); clauses.push('created_at >= $' + vals.length); }
@@ -1041,7 +1103,7 @@ const db = {
   },
 
   async getCurrentShift() {
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       const rows = await sqlSelect("SELECT * FROM shifts WHERE status = 'open' ORDER BY id DESC LIMIT 1");
       return rows[0] || null;
     }
@@ -1054,7 +1116,7 @@ const db = {
   async getShifts(limit, offset) {
     limit = limit || 50;
     offset = offset || 0;
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       return sqlSelect('SELECT * FROM shifts ORDER BY opened_at DESC LIMIT $1 OFFSET $2', [limit, offset]);
     }
     const all = await idbGetAll('shifts');
@@ -1064,7 +1126,7 @@ const db = {
 
   async getShiftSales(shiftId) {
     let completed;
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       completed = await sqlSelect("SELECT total_amount, payment_method FROM transactions WHERE shift_id = $1 AND status = 'completed'", [shiftId]);
     } else {
       const all = await idbGetAllByIndex('transactions', 'idx_shift_id', shiftId);
@@ -1082,7 +1144,7 @@ const db = {
   // ── Users ──
   async loginUser(username, password) {
     let user;
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       const rows = await sqlSelect('SELECT * FROM users WHERE username = $1 LIMIT 1', [username]);
       user = rows[0] || null;
     } else {
@@ -1095,7 +1157,7 @@ const db = {
   },
 
   async getUsers() {
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       return sqlSelect('SELECT id, username, role, created_at, updated_at FROM users ORDER BY id ASC');
     }
     const all = await idbGetAll('users');
@@ -1106,7 +1168,7 @@ const db = {
   async addUser(username, password, role) {
     const hash = await sha256(password);
     const now = localNowISO();
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       const res = await sqlExecute(
         'INSERT INTO users (username, password_hash, role, created_at, updated_at) VALUES ($1, $2, $3, $4, $5)',
         [username, hash, role, now, now]
@@ -1121,7 +1183,7 @@ const db = {
 
   async updateUser(id, updates) {
     const now = localNowISO();
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       const rows = await sqlSelect('SELECT * FROM users WHERE id = $1', [id]);
       if (!rows.length) throw new Error('Pengguna tidak ditemukan');
       const cur = rows[0];
@@ -1150,7 +1212,7 @@ const db = {
   },
 
   async deleteUser(id) {
-    if (isTauriEnv()) {
+    if (useSqlBackend()) {
       await sqlExecute('DELETE FROM users WHERE id = $1', [id]);
       return true;
     }
@@ -1160,8 +1222,9 @@ const db = {
 
   // ── Native Backup / Restore (Tauri) ──
   async getDbPath() {
-    if (!isTauriEnv()) return 'IndexedDB (Browser Mode)';
-    return tauriInvoke('get_db_path');
+    if (isTauriEnv()) return tauriInvoke('get_db_path');
+    if (_isLanMode) return 'SQLite PC via LAN (' + window.location.host + ')';
+    return 'IndexedDB (Browser Mode)';
   },
 
   async backupDatabase() {
@@ -1207,20 +1270,53 @@ const db = {
     return savedPath;
   },
 
-  // ── Native ESC/POS Direct Print (Tauri Windows) ──
+  // ── Native ESC/POS Direct Print (Tauri Windows + LAN Mobile -> PC Printer) ──
   async listPrinters() {
-    if (!isTauriEnv()) return [];
-    return tauriInvoke('list_printers');
+    if (isTauriEnv()) return tauriInvoke('list_printers');
+    if (_isLanMode) {
+      const resp = await fetch('/api/printers', { cache: 'no-store' });
+      if (!resp.ok) return [];
+      return resp.json();
+    }
+    return [];
   },
 
   async printEscposReceipt(printerName, payload) {
-    if (!isTauriEnv()) throw new Error('Direct print ESC/POS hanya tersedia di aplikasi desktop Tauri.');
-    return tauriInvoke('print_escpos_receipt', { printerName, payload });
+    if (isTauriEnv()) {
+      return tauriInvoke('print_escpos_receipt', { printerName, payload });
+    }
+    if (_isLanMode) {
+      const resp = await fetch('/api/print-escpos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ printerName, payload })
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || 'Gagal cetak ke printer PC');
+      return data;
+    }
+    throw new Error('Direct print ESC/POS hanya tersedia di aplikasi desktop Tauri atau jaringan LAN.');
   },
 
   async testEscposPrinter(printerName, storeName, openDrawer, paperSize) {
     if (!isTauriEnv()) throw new Error('Tes printer ESC/POS hanya tersedia di aplikasi desktop Tauri.');
     return tauriInvoke('test_escpos_printer', { printerName, storeName, openDrawer: !!openDrawer, paperSize: paperSize || '58' });
+  },
+
+  // ── LAN Mobile Server (Tauri Desktop Host) ──
+  async startLanServer(port) {
+    if (!isTauriEnv()) throw new Error('Server LAN hanya bisa dijalankan dari aplikasi desktop PC.');
+    return tauriInvoke('start_lan_server', { port: parseInt(port, 10) || 8787 });
+  },
+
+  async stopLanServer() {
+    if (!isTauriEnv()) throw new Error('Server LAN hanya bisa dikontrol dari aplikasi desktop PC.');
+    return tauriInvoke('stop_lan_server');
+  },
+
+  async getLanServerStatus() {
+    if (!isTauriEnv()) return { running: _isLanMode, port: Number(window.location.port) || 8787, ip: window.location.hostname, url: window.location.origin };
+    return tauriInvoke('get_lan_server_status');
   },
 
   // ── Native Auto-Updater (Tauri) ──

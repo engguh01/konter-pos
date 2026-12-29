@@ -45,8 +45,9 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Fitur baru Kas Keluar (Pengeluaran Kas Laci): catat pengeluaran langsung di POS Kasir cukup dengan Nominal + Keterangan (bayar listrik, COD, dll)
-            - Pengeluaran Kas otomatis memotong Uang Diharapkan saat Tutup Toko, tampil di Detail Shift, Laporan Transaksi, serta Backup Shift & Ekspor Laporan Excel
+            - Fitur baru Akses Mobile via WiFi / Jaringan Lokal (LAN): aktifkan server LAN di Admin -> Pengaturan, langsung tampil IP & QR Code offline untuk buka POS Kasir & Admin full akses dari HP secara real-time ke database SQLite PC
+            - Opsi cetak struk dari HP (per perangkat): cetak langsung ke Printer Thermal PC via LAN, Bluetooth HP via RawBT Android (ESC/POS 58mm/80mm + jeda 3 detik), atau Dialog Print browser HP
+            - Optimasi total tampilan Mobile UI untuk layar HP (grid 2 kolom touch-friendly, bottom-sheet keranjang, tombol pecahan cepat besar, anti-zoom iOS, PWA Add to Home Screen)
           releaseDraft: false
           prerelease: false
 

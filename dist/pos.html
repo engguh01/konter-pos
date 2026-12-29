@@ -2,7 +2,10 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>KONTER POS - Kasir</title>
   <link rel="icon" type="image/png" href="icons/logo.png">
   <link href="assets/css/bootstrap.min.css" rel="stylesheet">
@@ -34,6 +37,9 @@
         </button>
         <button class="btn btn-sm btn-outline-warning d-none" id="btnKasKeluar" onclick="showExpenseModal()" title="Catat pengeluaran kas dari laci">
           <i class="bi bi-cash-stack"></i> <span class="d-none d-lg-inline">Kas Keluar</span>
+        </button>
+        <button class="btn btn-sm btn-outline-info d-none" id="btnMobilePrint" onclick="showMobilePrintModal()" title="Atur printer HP">
+          <i class="bi bi-printer"></i>
         </button>
         <button class="btn btn-sm btn-outline-light me-2" onclick="showHistory()">
           <i class="bi bi-clock-history d-lg-none"></i>
@@ -149,6 +155,34 @@
       <span class="fab-total" id="fabTotal">Rp0</span>
     </button>
   </div>
+  </div>
+
+  <!-- Mobile Printer Mode Modal (HP / LAN) -->
+  <div class="modal fade" id="mobilePrintModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm modal-shift">
+      <div class="modal-content modal-shift-content">
+        <div class="modal-header modal-shift-header">
+          <h5 class="modal-title fw-bold"><i class="bi bi-printer"></i> Printer di HP Ini</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <label class="form-label small fw-semibold mb-1">Mode Cetak Struk</label>
+          <select id="posMobilePrintMode" class="form-select mb-2">
+            <option value="pc_lan">Cetak ke Printer PC (via WiFi/LAN)</option>
+            <option value="rawbt">Bluetooth HP (via RawBT Android)</option>
+            <option value="dialog">Dialog Print Browser HP</option>
+          </select>
+          <div class="form-text small">
+            Untuk <strong>Bluetooth HP</strong>, pastikan aplikasi <strong>RawBT</strong> terpasang di Android dan printer Bluetooth sudah tersambung.
+          </div>
+        </div>
+        <div class="modal-footer modal-shift-footer">
+          <button class="btn btn-primary w-100" onclick="savePosMobilePrintMode()">
+            <i class="bi bi-check-lg"></i> Simpan Pilihan
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Kas Keluar (Pengeluaran Kas Laci) Modal -->
