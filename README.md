@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/engguh01/konter-pos/releases/latest">
-    <img src="https://img.shields.io/github/v/release/engguh01/konter-pos?style=flat-square&color=FF6B00&label=Release" alt="Latest Release" />
+  <a href="https://github.com/gesanika/konter-pos/releases/latest">
+    <img src="https://img.shields.io/github/v/release/gesanika/konter-pos?style=flat-square&color=FF6B00&label=Release" alt="Latest Release" />
   </a>
   <img src="https://img.shields.io/badge/Platform-Windows%20%2B%20Mobile%20LAN-0F2744?style=flat-square&logo=windows" alt="Windows + Mobile LAN" />
   <img src="https://img.shields.io/badge/Engine-Tauri%202%20%2B%20SQLite-0F2744?style=flat-square" alt="Tauri 2 + SQLite" />
@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/engguh01/konter-pos/releases/latest">Download Installer</a> •
+  <a href="https://github.com/gesanika/konter-pos/releases/latest">Download Installer</a> •
   <a href="#tampilan-aplikasi">Tampilan Aplikasi</a> •
   <a href="#fitur-utama">Fitur Utama</a> •
   <a href="#akses-dari-hp-wifi--lan">Akses Mobile (LAN)</a> •
@@ -118,7 +118,7 @@ Operasional konter HP punya kebiasaan kerja yang berbeda dari toko ritel biasa:
 
 ## Cara Install & Mulai Pakai (Windows)
 
-1. Buka halaman [**Releases**](https://github.com/engguh01/konter-pos/releases/latest) di repositori ini.
+1. Buka halaman [**Releases**](https://github.com/gesanika/konter-pos/releases/latest) di repositori ini.
 2. Unduh installer Windows terbaru (`.exe` atau `.msi`) lalu jalankan seperti biasa.
 3. Login menggunakan akun bawaan:
    - **Admin:** `admin` / `admin123`
@@ -155,6 +155,6 @@ npm run build   # build installer .exe & .msi
 
 ## Lisensi
 
-Proyek ini dilisensikan di bawah [**GNU General Public License v3.0 (GPLv3)**](LICENSE) — Copyright © 2026 [engguh01](https://github.com/engguh01).
+Proyek ini dilisensikan di bawah [**GNU General Public License v3.0 (GPLv3)**](LICENSE) — Copyright © 2026 [gesanika](https://github.com/gesanika).
 
 Anda bebas menggunakan, mempelajari, memodifikasi, dan membagikan aplikasi ini secara gratis. Setiap modifikasi atau distribusi ulang **wajib** menyertakan kode sumber lengkapnya di bawah lisensi GPLv3 yang sama (tidak diperbolehkan dijadikan produk tertutup / *closed-source*). Aset merek, logo (`logo.png`), dan animasi splash (`gesanika-splash.json`) tetap menjadi hak milik pemilik repositori.
