@@ -16,6 +16,9 @@
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-0F2744?style=flat-square&logo=windows" alt="Windows" />
   <img src="https://img.shields.io/badge/Engine-Tauri%202%20%2B%20SQLite-0F2744?style=flat-square" alt="Tauri 2 + SQLite" />
   <img src="https://img.shields.io/badge/Mode-100%25%20Offline-198754?style=flat-square" alt="100% Offline" />
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-GPLv3-0F2744?style=flat-square" alt="GPLv3 License" />
+  </a>
 </p>
 
 <p align="center">
@@ -125,6 +128,6 @@ npm run build   # build installer .exe & .msi
 
 ## Lisensi
 
-**All Rights Reserved** — Copyright © 2026 [engguh01](https://github.com/engguh01).
+Proyek ini dilisensikan di bawah [**GNU General Public License v3.0 (GPLv3)**](LICENSE) — Copyright © 2026 [engguh01](https://github.com/engguh01).
 
-Seluruh hak cipta atas kode sumber dan aset dalam repositori ini dilindungi. Anda diperbolehkan mengunduh dan menggunakan rilis aplikasi sebagaimana mestinya, namun dilarang menyalin, memodifikasi, mendistribusikan ulang, atau menggunakan kode sumber untuk keperluan komersial tanpa izin tertulis dari pemilik repositori.
+Anda bebas menggunakan, mempelajari, memodifikasi, dan membagikan aplikasi ini secara gratis. Setiap modifikasi atau distribusi ulang **wajib** menyertakan kode sumber lengkapnya di bawah lisensi GPLv3 yang sama (tidak diperbolehkan dijadikan produk tertutup / *closed-source*). Aset merek, logo (`logo.png`), dan animasi splash (`gesanika-splash.json`) tetap menjadi hak milik pemilik repositori.
