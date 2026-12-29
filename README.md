@@ -2,54 +2,108 @@
   <img src="logo.png" alt="Konter POS" width="96" />
 </p>
 
-# Konter POS
+<h1 align="center">Konter POS</h1>
 
-Aplikasi kasir dan stok barang **full offline** untuk Windows, dibuat khusus buat operasional konter HP yang sehari-hari jualan **voucher data, tempered glass (TG), hydrogel, dan aksesoris**.
+<p align="center">
+  <strong>Aplikasi Kasir & Manajemen Stok Full Offline untuk Konter HP</strong><br/>
+  Dirancang khusus untuk operasional harian jualan <em>Voucher Data, Tempered Glass (TG), Hydrogel, Kartu Perdana, dan Aksesoris</em>.
+</p>
 
-Dibangun pakai **Tauri 2 + SQLite lokal** — jadi bentuknya langsung aplikasi desktop Windows (`.exe` / `.msi`), tidak butuh internet, tidak perlu install XAMPP/MySQL, dan ringan dijalankan di PC atau laptop kasir spek standar.
+<p align="center">
+  <a href="https://github.com/engguh01/konter-pos/releases/latest">
+    <img src="https://img.shields.io/github/v/release/engguh01/konter-pos?style=flat-square&color=FF6B00&label=Release" alt="Latest Release" />
+  </a>
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-0F2744?style=flat-square&logo=windows" alt="Windows" />
+  <img src="https://img.shields.io/badge/Engine-Tauri%202%20%2B%20SQLite-0F2744?style=flat-square" alt="Tauri 2 + SQLite" />
+  <img src="https://img.shields.io/badge/Mode-100%25%20Offline-198754?style=flat-square" alt="100% Offline" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/engguh01/konter-pos/releases/latest">Download Installer</a> •
+  <a href="#tampilan-aplikasi">Tampilan Aplikasi</a> •
+  <a href="#fitur-utama">Fitur Utama</a> •
+  <a href="#cara-install--mulai-pakai-windows">Cara Install</a> •
+  <a href="#untuk-developer">Developer</a>
+</p>
 
 ---
 
-## Kenapa dibuat seperti ini?
+Dibangun dengan **Tauri 2 + SQLite lokal** sehingga langsung menjadi aplikasi desktop Windows (`.exe` / `.msi`) yang ringan, tanpa perlu internet, tanpa XAMPP/MySQL, dan nyaman dijalankan di laptop kasir standar (`1366×768`) hingga layar lebar.
 
-Konter HP punya kebiasaan kerja yang sedikit beda dari toko kelontong biasa:
+## Tampilan Aplikasi
 
-- **Persamaan TG & Hydrogel tidak perlu dikarang dari awal.** Waktu kasir menjual produk berkategori *Tempered Glass* atau *Hydrogel*, ada kolom kecil opsional buat ngetik tipe HP yang baru saja dipasang (misalnya `Redmi Note 12`). Catatan itu otomatis masuk ke log produk. Lain kali ada pembeli cari TG buat `Redmi Note 12`, kasir tinggal ketik tipe HP-nya di kolom cari — produk yang pernah terpasang akan langsung muncul lengkap dengan catatan sudah berapa kali terpasang.
-- **Harga modal tidak wajib diisi.** Kalau belum sempat input modal semua barang, biarkan kosong saja. Untuk barang yang modalnya sudah diisi (misalnya voucher yang marginnya tipis), Dashboard dan laporan Excel akan otomatis menghitung estimasi labanya.
-- **Input manual oke, scanner barcode juga siap.** Belum punya scanner? Cari manual pakai nama barang dan filter kategori (`Voucher`, `Tempered Glass`, `Hydrogel`, `Aksesoris`) tetap cepat. Kalau nanti sudah pakai USB barcode scanner, tinggal scan + `Enter` di kolom pencarian, barang langsung masuk keranjang.
-- **Cetak struk thermal langsung tanpa popup.** Selain cetak lewat dialog Windows biasa dan simpan struk PNG (via dialog Save As native, buat dikirim ke WA), ada mode **Direct Print ESC/POS** untuk printer thermal 58mm — klik cetak langsung keluar kertas, plus opsi buka laci kasir otomatis (Cash Drawer RJ11).
-- **Database aman di 1 file `.db` + Auto-Backup terjadwal.** Data tidak menumpang di cache browser. Anda bisa backup/restore manual 1-klik, atau aktifkan **Auto-Backup** ke folder pilihan (drive `D:\`, flashdisk, atau folder Google Drive Sync) dengan jadwal Harian, Setiap 6 Jam, atau otomatis setiap kali Tutup Toko — lengkap dengan rotasi hapus otomatis file backup lama.
+### POS Kasir
+Filter chip kategori, pencarian nama/barcode/tipe HP, catatan tipe HP khusus TG & Hydrogel, serta tombol pecahan cepat (`Pas`, `10rb`, `20rb`, `50rb`, `100rb`).
+
+![Layar POS Kasir](docs/screenshots/02-pos-kasir.png)
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/03-admin-dashboard.png" alt="Dashboard Admin" />
+      <br/><sub><b>Dashboard Admin</b> — Omset, Estimasi Laba, Grafik 7 Hari & Stok Menipis</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/04-admin-laporan.png" alt="Laporan Transaksi" />
+      <br/><sub><b>Laporan Transaksi</b> — Preview Summary, Rekap Kategori & Ekspor XLS</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/05-admin-pengaturan.png" alt="Pengaturan Konter" />
+      <br/><sub><b>Pengaturan</b> — Printer Thermal 58mm/80mm, Auto-Backup & Update</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/01-login.png" alt="Halaman Login" />
+      <br/><sub><b>Halaman Login</b> — Akses terpisah untuk Kasir & Admin</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
-## Fitur yang Tersedia
+## Kenapa Dibuat Khusus untuk Konter HP?
 
-- **POS Kasir:** keranjang, diskon (Rp / %), pembayaran Tunai & QRIS, hitung kembalian, filter chip kategori, pencarian nama/barcode/tipe HP, serta riwayat transaksi shift berjalan.
-- **Manajemen Shift:** buka toko (uang modal laci), tutup toko (hitung selisih kas pas/lebih/kurang), backup shift Excel, dan rekap shift di Admin.
-- **Manajemen Barang & Kategori:** tambah/edit/hapus produk, atur kategori mana yang perlu mencatat tipe HP, lihat & hapus log tipe HP kalau kasir salah ketik, impor massal via CSV (tersedia contoh [dummy-produk-konter.csv](dummy-produk-konter.csv)), dan ekspor stok ke Excel (`.xlsx`).
-- **Transaksi, Refund & Laporan Per Kategori (Excel 3 Sheet):** filter per tanggal (waktu lokal WIB/WITA/WIT) dan per **Kategori** (misal *Hydrogel only*, *Tempered Glass only*, *Voucher only*), refund transaksi yang otomatis mengembalikan stok, serta ekspor laporan penjualan Excel berisi **Sheet Penjualan**, **Sheet Detail Item**, dan **Sheet Rekap Kategori** otomatis.
-- **Pengaturan Konter & Auto-Update:** ubah nama konter, alamat, nomor WA, teks footer struk, batas stok menipis, mode printer ESC/POS, jadwal Auto-Backup `.db`, dan cek update aplikasi beserta changelog langsung dari dalam program.
+Operasional konter HP punya kebiasaan kerja yang berbeda dari toko ritel biasa:
+
+- **Persamaan TG & Hydrogel tercatat otomatis dari transaksi nyata.** Saat kasir menjual produk berkategori *Tempered Glass* atau *Hydrogel*, tersedia kolom catatan kecil opsional untuk menulis tipe HP yang dipasang (misalnya `Redmi Note 12`). Catatan itu otomatis menjadi log produk — lain kali ada pembeli mencari TG untuk `Redmi Note 12`, kasir cukup ketik tipe HP-nya di kolom pencarian dan produk yang pernah terpasang akan langsung muncul lengkap dengan jumlah pemasangannya.
+- **Harga modal opsional.** Belum sempat input harga modal semua barang? Biarkan kosong saja. Untuk item yang modalnya sudah diisi, Dashboard, Laporan Transaksi, dan ekspor Excel akan otomatis menghitung estimasi labanya.
+- **Nyaman manual maupun pakai barcode scanner.** Cari barang cepat lewat nama, filter kategori, atau tipe HP. Jika sudah memakai USB barcode scanner, tinggal scan + `Enter` di kolom pencarian untuk langsung masuk keranjang.
+- **Cetak struk thermal 58mm & 80mm tanpa popup.** Mendukung **Direct Print ESC/POS** langsung ke printer thermal Windows (klik cetak langsung keluar kertas), opsi **cetak 2 rangkap (Original + Copy) dengan jeda 3 detik** agar kasir sempat menyobek struk pertama, kontrol **Cash Drawer RJ11**, serta simpan struk ke gambar PNG via dialog *Save As* native.
+- **Data aman di 1 file SQLite (`.db`) + Auto-Backup terjadwal.** Backup dan restore manual cukup 1 klik, atau aktifkan **Auto-Backup** ke folder pilihan (drive `D:\`, flashdisk, atau folder Google Drive Sync) dengan jadwal *Harian*, *Setiap 6 Jam*, atau *otomatis saat Tutup Toko* lengkap dengan rotasi file lama.
+
+---
+
+## Fitur Utama
+
+| Modul | Kemampuan |
+|---|---|
+| **POS Kasir** | Keranjang belanja, diskon (`Rp` / `%`), pembayaran **Tunai & QRIS**, tombol uang cepat (`Pas`, `10rb`–`100rb`), filter chip kategori, pencarian nama/barcode/tipe HP, catatan tipe HP, riwayat transaksi shift berjalan, serta cetak ulang & download struk PNG. |
+| **Manajemen Shift** | Buka toko (uang modal laci), guard otomatis jika shift kemarin belum ditutup, tutup toko dengan hitung selisih kas (*Pas / Lebih / Kurang*), backup shift Excel, dan rekap riwayat shift di Admin. |
+| **Produk & Kategori** | Tambah/edit/soft-delete produk (riwayat laporan tetap utuh), kelola kategori & flag *Catat Tipe HP*, lihat/hapus log tipe HP produk, impor massal via CSV (contoh tersedia di [dummy-produk-konter.csv](dummy-produk-konter.csv)), serta ekspor stok ke `.xlsx`. |
+| **Daftar & Laporan Transaksi** | Menu terpisah untuk **Daftar Transaksi** (cari, urutkan, detail, cetak/download, refund otomatis kembalikan stok) dan **Laporan Transaksi** (preview summary omset, laba, Tunai/QRIS, rekap per kategori, preview item terjual, filter tanggal & kategori, serta **Ekspor Excel multi-tab** yang otomatis membuat tab tersendiri untuk tiap kategori). |
+| **Pengaturan & Auto-Update** | Atur nama konter, alamat, nomor WA, footer struk, batas stok menipis, mode printer ESC/POS (`58mm` / `80mm`), jadwal Auto-Backup `.db`, serta cek & pasang pembaruan aplikasi lengkap dengan changelog langsung dari dalam program. |
 
 ---
 
 ## Cara Install & Mulai Pakai (Windows)
 
-1. Buka halaman [**Releases**](https://github.com/engguh01/konter-pos/releases) di repo ini.
-2. Download installer Windows terbaru (`.exe` atau `.msi`) lalu jalankan seperti biasa.
-3. Login pakai akun bawaan:
+1. Buka halaman [**Releases**](https://github.com/engguh01/konter-pos/releases/latest) di repositori ini.
+2. Unduh installer Windows terbaru (`.exe` atau `.msi`) lalu jalankan seperti biasa.
+3. Login menggunakan akun bawaan:
    - **Admin:** `admin` / `admin123`
    - **Kasir:** `kasir` / `kasir`
-4. Masuk ke **Admin → Pengaturan** untuk mengganti nama konter, alamat, printer thermal, dan folder auto-backup. Jangan lupa ganti password default di menu **Pengguna**.
+4. Masuk ke **Admin → Pengaturan** untuk mengisi identitas konter, memilih printer thermal, dan mengaktifkan Auto-Backup. Ganti password bawaan di menu **Pengguna**.
 
-### Update Aplikasi
-Kalau ada versi baru, cukup klik **Cek Update Sekarang** di menu **Admin → Pengaturan** (atau ikon awan di header kasir) saat PC tersambung internet. Aplikasi akan menampilkan changelog versi terbaru, mengunduh pembaruan (~7 MB), dan restart otomatis — **data stok dan transaksi di SQLite tetap aman**.
+### Update Aplikasi Otomatis
+Saat ada versi baru dan PC tersambung ke internet, cukup klik **Cek Update Sekarang** di **Admin → Pengaturan** (atau ikon awan di header POS Kasir). Aplikasi akan menampilkan catatan perubahan (*changelog*), mengunduh pembaruan (~7 MB), dan restart otomatis — **seluruh data produk, shift, dan transaksi SQLite tetap aman**.
 
 ---
 
 ## Untuk Developer
 
 ### Preview Cepat di Browser (tanpa build Rust)
-Database otomatis fallback ke IndexedDB kalau dibuka di browser biasa:
+Database otomatis menggunakan fallback IndexedDB saat dibuka di browser biasa:
 
 ```bash
 cd dist
