@@ -19,13 +19,16 @@
   <div class="pos-page">
   <div class="pos-header">
     <div class="d-flex justify-content-between align-items-center">
-      <div>
-        <span class="store-name" data-store-name>KONTER POS</span>
-        <span id="versionDisplay" class="ms-1 small opacity-50"></span>
-        <small class="ms-2 opacity-75" id="clockDisplay"></small>
-        <button class="btn btn-sm btn-outline-light ms-2 d-none" id="btnPosUpdate" onclick="checkPosUpdate()" title="Cek update aplikasi">
-          <i class="bi bi-cloud-arrow-down"></i>
-        </button>
+      <div class="d-flex align-items-center gap-2">
+        <img src="icons/logo.svg" alt="Konter POS" class="brand-logo-sm" onerror="this.src='icons/logo.png'">
+        <div>
+          <span class="store-name" data-store-name>KONTER POS</span>
+          <span id="versionDisplay" class="ms-1 small opacity-50"></span>
+          <small class="ms-2 opacity-75" id="clockDisplay"></small>
+          <button class="btn btn-sm btn-outline-light ms-2 d-none" id="btnPosUpdate" onclick="checkPosUpdate()" title="Cek update aplikasi">
+            <i class="bi bi-cloud-arrow-down"></i>
+          </button>
+        </div>
       </div>
       <div class="d-flex align-items-center gap-1">
         <span id="shiftStatus" class="d-none d-md-inline me-1"></span>

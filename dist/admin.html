@@ -19,7 +19,10 @@
   <div class="admin-wrapper">
     <!-- Sidebar Desktop -->
     <div class="admin-sidebar d-none d-md-flex">
-      <div class="sidebar-brand" data-store-name>KONTER POS</div>
+      <div class="sidebar-brand d-flex align-items-center gap-2">
+        <img src="icons/logo.svg" alt="Konter POS" class="brand-logo-md" onerror="this.src='icons/logo.png'">
+        <span data-store-name>KONTER POS</span>
+      </div>
       <nav class="nav flex-column mt-2">
         <a class="nav-link active" data-page="dashboard" href="#">
           <i class="bi bi-speedometer2"></i> Dashboard
@@ -60,7 +63,10 @@
       <button class="hamburger-btn" onclick="toggleMobileSidebar()">
         <i class="bi bi-list" style="font-size:1.5rem;"></i>
       </button>
-      <span class="fw-bold text-secondary" style="font-size:1.1rem;" data-store-name>KONTER POS</span>
+      <div class="d-flex align-items-center gap-2">
+        <img src="icons/logo.svg" alt="Konter POS" class="brand-logo-sm" onerror="this.src='icons/logo.png'">
+        <span class="fw-bold text-secondary" style="font-size:1.05rem;" data-store-name>KONTER POS</span>
+      </div>
       <button class="btn btn-sm text-white-50" onclick="logoutAdmin()">
         <i class="bi bi-box-arrow-right" style="font-size:1.1rem;"></i>
       </button>
@@ -69,7 +75,10 @@
     <!-- Mobile Sidebar (Offcanvas) -->
     <div class="offcanvas offcanvas-start d-md-none" tabindex="-1" id="mobileSidebar">
       <div class="offcanvas-header">
-        <span class="sidebar-brand" style="display:block;padding:0;border:none;" data-store-name>KONTER POS</span>
+        <div class="d-flex align-items-center gap-2">
+          <img src="icons/logo.svg" alt="Konter POS" class="brand-logo-sm" onerror="this.src='icons/logo.png'">
+          <span class="sidebar-brand" style="display:block;padding:0;border:none;" data-store-name>KONTER POS</span>
+        </div>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
       </div>
       <div class="offcanvas-body p-0">
