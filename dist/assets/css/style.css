@@ -2375,22 +2375,77 @@ body.has-offline-banner .pos-cart-items {
     right: 14px !important;
     width: auto !important;
     border-radius: 14px !important;
-    padding: 0.8rem 1.1rem !important;
+    padding: 0.72rem 1rem !important;
     justify-content: space-between !important;
     box-shadow: 0 8px 24px rgba(15, 39, 68, 0.35) !important;
   }
+  .cart-fab .fab-cart-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .cart-fab .fab-icon-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+    padding-right: 4px;
+  }
+  .cart-fab .fab-badge {
+    position: absolute;
+    top: -8px;
+    right: -10px;
+    min-width: 20px;
+    height: 20px;
+    font-size: 0.72rem;
+    padding: 0 5px;
+    color: #fff !important;
+    background: #FF6B00 !important;
+    border: 2px solid #0F2744;
+    line-height: 1;
+  }
+  .cart-fab .fab-label {
+    font-size: 0.92rem;
+    font-weight: 700;
+  }
+  .cart-fab .fab-total {
+    font-size: 0.98rem !important;
+    font-weight: 800 !important;
+  }
 
-  /* Sleek Full-Width Cart Bottom Sheet */
+  /* Sleek Full-Width Cart Bottom Sheet — full sheet scrolls smoothly so many items are easy to browse */
   .pos-cart {
     border-radius: 18px 18px 0 0 !important;
+    height: 92dvh !important;
     max-height: 92dvh !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
   }
   .pos-cart-header {
-    padding: 0.8rem 1rem !important;
+    padding: 0.75rem 1rem !important;
     border-radius: 18px 18px 0 0;
+    position: sticky !important;
+    top: 0;
+    z-index: 10;
+  }
+  .pos-cart-items {
+    flex: 1 0 auto !important;
+    overflow-y: visible !important;
+    min-height: 150px;
+    padding: 0.65rem 0.85rem !important;
   }
   .pos-cart-footer {
-    padding: 0.85rem 1rem calc(0.95rem + env(safe-area-inset-bottom)) !important;
+    flex-shrink: 0;
+    padding: 0.75rem 0.95rem calc(1rem + env(safe-area-inset-bottom)) !important;
+  }
+  .pos-cart-footer .cart-summary-row {
+    font-size: 0.86rem;
+    margin-bottom: 2px;
+  }
+  .pos-cart-footer .cart-summary-row.total {
+    font-size: 1.12rem !important;
+    margin: 4px 0 6px;
   }
   .qty-btn {
     min-width: 34px !important;

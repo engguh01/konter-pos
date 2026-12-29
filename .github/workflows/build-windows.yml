@@ -45,8 +45,8 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Perbaikan bug akses LAN dari HP: sinkronisasi otomatis jam/tanggal HP mengikuti jam server PC sehingga shift yang sudah dibuka di PC langsung terbaca aktif di HP (tidak salah muncul peringatan tutup shift)
-            - Perbaikan login & ubah password dari HP over HTTP LAN: tambah fallback SHA-256 pure-JS karena browser mobile menonaktifkan crypto.subtle di alamat HTTP lokal
+            - Perbaikan UI Mobile: badge jumlah item keranjang (FAB) kini menempel rapi di pojok ikon keranjang (tidak lagi di tengah)
+            - Perbaikan scroll popup keranjang di HP: seluruh sheet keranjang kini dapat di-scroll penuh dengan header tetap menempel di atas sehingga daftar item yang banyak jauh lebih lega dan nyaman digulir
           releaseDraft: false
           prerelease: false
 
