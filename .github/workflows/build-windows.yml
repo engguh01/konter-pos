@@ -45,8 +45,7 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Perbaikan UI Mobile: badge jumlah item keranjang (FAB) kini menempel rapi di pojok ikon keranjang (tidak lagi di tengah)
-            - Perbaikan scroll popup keranjang di HP: seluruh sheet keranjang kini dapat di-scroll penuh dengan header tetap menempel di atas sehingga daftar item yang banyak jauh lebih lega dan nyaman digulir
+            - Hilangkan artefak/garis tipis putih di sudut melengkung (rounded corner) semua popup modal gelap (Tutup Toko, Buka Toko, Kas Keluar, Riwayat, dll) dan popup Keranjang Mobile agar sudutnya bersih & rapi di semua layar DPI
           releaseDraft: false
           prerelease: false
 

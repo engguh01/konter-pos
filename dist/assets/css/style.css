@@ -1266,7 +1266,17 @@ body {
 
 .modal-shift-content {
   overflow: hidden;
-  border: none;
+  border: none !important;
+  background-color: transparent !important;
+  background-clip: padding-box;
+}
+
+.modal-shift-content > .modal-body {
+  background-color: var(--bg-surface);
+}
+
+.modal-shift-content > .modal-footer {
+  background-color: var(--bg-surface);
 }
 
 .modal-shift-header {
@@ -1274,6 +1284,7 @@ body {
   color: #fff;
   padding: 0.75rem 1rem;
   border-bottom: none;
+  border-radius: 0 !important;
 }
 
 .modal-shift-header .modal-title {
@@ -1340,6 +1351,7 @@ body {
   border: none;
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-xl);
+  overflow: hidden;
 }
 
 .modal-header {
@@ -2414,9 +2426,12 @@ body.has-offline-banner .pos-cart-items {
     font-weight: 800 !important;
   }
 
-  /* Sleek Full-Width Cart Bottom Sheet — full sheet scrolls smoothly so many items are easy to browse */
+  /* Sleek Full-Width Cart Bottom Sheet — zero white corner artifacts + full smooth scroll */
   .pos-cart {
+    border: none !important;
     border-radius: 18px 18px 0 0 !important;
+    background: linear-gradient(to bottom, var(--primary) 0%, var(--primary) 54px, var(--bg-surface) 54px, var(--bg-surface) 100%) !important;
+    overflow-x: hidden !important;
     height: 92dvh !important;
     max-height: 92dvh !important;
     overflow-y: auto !important;
@@ -2424,18 +2439,20 @@ body.has-offline-banner .pos-cart-items {
   }
   .pos-cart-header {
     padding: 0.75rem 1rem !important;
-    border-radius: 18px 18px 0 0;
+    border-radius: 0 !important;
     position: sticky !important;
     top: 0;
     z-index: 10;
   }
   .pos-cart-items {
+    background-color: var(--bg-surface);
     flex: 1 0 auto !important;
     overflow-y: visible !important;
     min-height: 150px;
     padding: 0.65rem 0.85rem !important;
   }
   .pos-cart-footer {
+    background-color: var(--bg-surface);
     flex-shrink: 0;
     padding: 0.75rem 0.95rem calc(1rem + env(safe-area-inset-bottom)) !important;
   }
