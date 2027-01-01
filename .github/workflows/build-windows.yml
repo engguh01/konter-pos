@@ -45,8 +45,7 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Rebranding logo baru Konter POS (squircle modern & tajam) untuk ikon aplikasi Windows, halaman Login, header POS Kasir, dan sidebar/header Admin (desktop & mobile)
-            - Samakan tinggi persis (44px) tombol Terapkan dengan field Port LAN dan tombol Simpan dengan dropdown Mode Cetak HP di menu Pengaturan
+            - Tambah teks branding www.gesanika.com di bagian bawah splash screen animasi (sinkron fade-in & fade-out bersama animasi logo)
           releaseDraft: false
           prerelease: false
 
