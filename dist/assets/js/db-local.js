@@ -24,7 +24,8 @@ const DEFAULT_SETTINGS = {
   auto_backup_keep: '14',
   auto_backup_last_at: '',
   lan_server_enabled: '0',
-  lan_server_port: '8787'
+  lan_server_port: '8787',
+  qris_image: ''
 };
 
 const DEFAULT_CATEGORIES = [

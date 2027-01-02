@@ -45,9 +45,9 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Cetak Struk Rekap Tutup Shift (Thermal 58mm & 80mm — mendukung Direct Print ESC/POS PC, LAN Mobile, Bluetooth RawBT, dan Dialog Print) di POS Tutup Toko & Admin Detail Shift
-            - Fitur baru Restok Cepat (+ Stok) dengan tombol +5/+10/+20/+50/+100 dan Riwayat Kartu Stok otomatis (mencatat restok, koreksi, penjualan, refund, dan edit manual)
-            - Shortcut Keyboard POS Kasir: F2 (Cari/Scan), F8 (Bayar), Enter di Jumlah Dibayar (langsung bayar), F9 (Cetak Struk Terakhir), dan Esc (Tutup)
+            - Fitur baru Tahan Keranjang (Hold / Parkir Transaksi): tahan antrean pembeli yang masih menunggu pemasangan TG/Hydrogel untuk melayani pembeli lain, lalu panggil lagi 1 klik
+            - Fitur baru Tampilkan Gambar QRIS Konter di POS: upload gambar QRIS di Admin -> Pengaturan, otomatis muncul tombol Tampilkan QRIS + nominal total saat metode QRIS dipilih (sinkron ke PC & HP LAN)
+            - Fitur baru Top 10 Produk Terlaris di halaman Laporan Transaksi (otomatis mengikuti filter tanggal & kategori)
           releaseDraft: false
           prerelease: false
 

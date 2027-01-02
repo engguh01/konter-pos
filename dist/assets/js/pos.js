@@ -151,6 +151,7 @@ document.querySelectorAll('.payment-methods .btn').forEach(btn => {
     this.classList.add('active');
     selectedPayment = this.dataset.method;
     document.getElementById('tunaiSection').style.display = selectedPayment === 'tunai' ? 'block' : 'none';
+    updateQrisButtonVisibility();
     if (selectedPayment === 'qris') {
       document.getElementById('paidAmount').value = getTotal().toLocaleString('id-ID');
     } else {
@@ -159,6 +160,155 @@ document.querySelectorAll('.payment-methods .btn').forEach(btn => {
     updateSummary();
   });
 });
+
+function updateQrisButtonVisibility() {
+  const wrap = document.getElementById('qrisShowWrap');
+  if (!wrap) return;
+  if (selectedPayment === 'qris' && STORE_INFO.qrisImage) {
+    wrap.classList.remove('d-none');
+  } else {
+    wrap.classList.add('d-none');
+  }
+}
+
+function showQrisModal() {
+  if (!STORE_INFO.qrisImage) {
+    showToast('Gambar QRIS belum diupload di Admin -> Pengaturan', 'warning');
+    return;
+  }
+  document.getElementById('qrisModalImg').src = STORE_INFO.qrisImage;
+  document.getElementById('qrisModalTotal').textContent = formatRupiah(getTotal());
+  new bootstrap.Modal(document.getElementById('qrisModal')).show();
+}
+
+function confirmQrisPaid() {
+  bootstrap.Modal.getInstance(document.getElementById('qrisModal'))?.hide();
+  processPayment();
+}
+
+// === HOLD / PARKIR KERANJANG ===
+const HELD_CARTS_KEY = 'konter_held_carts';
+
+function getHeldCarts() {
+  try {
+    const raw = localStorage.getItem(HELD_CARTS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveHeldCarts(list) {
+  localStorage.setItem(HELD_CARTS_KEY, JSON.stringify(list));
+  updateHeldCartsBadge();
+}
+
+function updateHeldCartsBadge() {
+  const list = getHeldCarts();
+  const btn = document.getElementById('btnHeldList');
+  const badge = document.getElementById('heldCountBadge');
+  if (!btn || !badge) return;
+  badge.textContent = String(list.length);
+  if (list.length > 0) btn.classList.remove('d-none');
+  else btn.classList.add('d-none');
+}
+
+function holdCurrentCart() {
+  if (!cart.length) {
+    showToast('Keranjang masih kosong', 'warning');
+    return;
+  }
+  const list = getHeldCarts();
+  const now = (typeof db !== 'undefined' && db.now) ? db.now() : new Date();
+  const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  const firstNote = (cart.find(i => i.note && i.note.trim()) || {}).note || '';
+  const label = firstNote ? `HP: ${firstNote}` : `Antrean #${list.length + 1}`;
+
+  list.unshift({
+    id: Date.now(),
+    label,
+    time: timeStr,
+    items: cart.map(i => Object.assign({}, i)),
+    discount: document.getElementById('discountInput').value || '0',
+    discountType: document.getElementById('discountType').value || 'nominal',
+    total: getTotal()
+  });
+  saveHeldCarts(list);
+
+  cart = [];
+  document.getElementById('paidAmount').value = '';
+  document.getElementById('discountInput').value = '0';
+  document.getElementById('discountType').value = 'nominal';
+  renderCart();
+  updateSummary();
+  updateFab();
+  closeMobileCart();
+  showToast(`Keranjang ditahan (${label})`, 'info');
+}
+
+function showHeldCartsModal() {
+  renderHeldCartsList();
+  new bootstrap.Modal(document.getElementById('heldCartsModal')).show();
+}
+
+function renderHeldCartsList() {
+  const list = getHeldCarts();
+  const el = document.getElementById('heldCartsList');
+  if (!el) return;
+  if (!list.length) {
+    el.innerHTML = '<div class="text-center text-muted py-4">Tidak ada transaksi yang ditahan</div>';
+    return;
+  }
+  el.innerHTML = list.map((h, idx) => {
+    const names = (h.items || []).map(i => `${i.product_name}${i.note ? ' (' + i.note + ')' : ''} x${i.quantity}`).join(', ');
+    return `<div class="list-group-item px-2 py-2">
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <div>
+          <div class="fw-bold text-primary">${escapeHtml(h.label)} <span class="text-muted fw-normal">• ${escapeHtml(h.time)}</span></div>
+          <div class="text-muted mt-1" style="font-size:0.78rem;">${escapeHtml(names)}</div>
+          <div class="fw-bold mt-1">${formatRupiah(h.total)}</div>
+        </div>
+        <div class="d-flex flex-column gap-1">
+          <button class="btn btn-sm btn-primary text-nowrap" onclick="resumeHeldCart(${idx})">
+            <i class="bi bi-play-fill"></i> Panggil
+          </button>
+          <button class="btn btn-sm btn-outline-danger" onclick="deleteHeldCart(${idx})">
+            <i class="bi bi-trash3"></i>
+          </button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function resumeHeldCart(idx) {
+  const list = getHeldCarts();
+  const held = list[idx];
+  if (!held) return;
+  if (cart.length > 0) {
+    if (!(await showConfirm('Keranjang aktif saat ini berisi item. Ganti dengan keranjang yang ditahan?'))) return;
+  }
+  cart = (held.items || []).map(i => Object.assign({}, i));
+  document.getElementById('discountInput').value = held.discount || '0';
+  document.getElementById('discountType').value = held.discountType || 'nominal';
+  document.getElementById('paidAmount').value = '';
+  list.splice(idx, 1);
+  saveHeldCarts(list);
+  renderCart();
+  updateSummary();
+  updateFab();
+  bootstrap.Modal.getInstance(document.getElementById('heldCartsModal'))?.hide();
+  if (window.innerWidth < 768) openMobileCart();
+  showToast('Keranjang dipanggil kembali', 'success');
+}
+
+async function deleteHeldCart(idx) {
+  if (!(await showConfirm('Hapus keranjang yang ditahan ini?'))) return;
+  const list = getHeldCarts();
+  list.splice(idx, 1);
+  saveHeldCarts(list);
+  renderHeldCartsList();
+}
 
 document.getElementById('paidAmount').addEventListener('input', updateSummary);
 document.getElementById('paidAmount').addEventListener('keydown', function (e) {
@@ -1092,6 +1242,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     await db.init();
     updateClock();
     await loadStoreInfo();
+    updateQrisButtonVisibility();
+    updateHeldCartsBadge();
     await loadCategoriesPOS();
     await initShift();
     startAutoBackupScheduler();

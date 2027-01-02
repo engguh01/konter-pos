@@ -894,6 +894,48 @@ async function loadReportPreview() {
       }).join('');
     }
 
+    // Render Top 10 Produk Terlaris
+    const prodAgg = {};
+    compItems.forEach(it => {
+      const key = String(it.product_name || 'Produk').trim();
+      if (!prodAgg[key]) {
+        prodAgg[key] = { name: key, category: it.category_name || 'Tanpa Kategori', qty: 0, omset: 0, laba: 0, hasCost: false };
+      }
+      prodAgg[key].qty += (parseInt(it.quantity, 10) || 0);
+      prodAgg[key].omset += (parseInt(it.subtotal, 10) || 0);
+      if (it.cost_price !== null && it.cost_price !== undefined) {
+        prodAgg[key].laba += (it.price - it.cost_price) * it.quantity;
+        prodAgg[key].hasCost = true;
+      }
+    });
+    const top10 = Object.values(prodAgg)
+      .sort((a, b) => (b.qty - a.qty) || (b.omset - a.omset))
+      .slice(0, 10);
+    const topBody = document.getElementById('reportTopProductsBody');
+    if (topBody) {
+      if (!top10.length) {
+        topBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Belum ada produk terjual pada filter ini</td></tr>';
+      } else {
+        topBody.innerHTML = top10.map((p, idx) => {
+          const rankBadge = idx === 0
+            ? '<span class="badge bg-warning text-dark">1</span>'
+            : idx === 1
+              ? '<span class="badge bg-secondary">2</span>'
+              : idx === 2
+                ? '<span class="badge" style="background:#cd7f32;color:#fff;">3</span>'
+                : `<span class="text-muted fw-semibold">${idx + 1}</span>`;
+          return `<tr>
+            <td class="text-center">${rankBadge}</td>
+            <td class="fw-semibold">${escapeHtml(p.name)}</td>
+            <td><span class="badge bg-light text-dark border">${escapeHtml(p.category)}</span></td>
+            <td class="fw-bold text-primary">${p.qty}</td>
+            <td class="fw-bold">${formatRupiah(p.omset)}</td>
+            <td>${p.hasCost ? formatRupiah(p.laba) : '<span class="text-muted">-</span>'}</td>
+          </tr>`;
+        }).join('');
+      }
+    }
+
     // Prepare Preview Detail Items (terbaru duluan)
     reportPreviewItems = compItems.map(it => {
       const t = txById[it.transaction_id] || {};
@@ -2043,6 +2085,9 @@ async function loadSettingsPage() {
       : 'Belum pernah';
     toggleAutoBackupFields();
 
+    // QRIS preview
+    renderQrisSettingsPreview(s.qris_image || '');
+
     // Mobile print mode (per-device localStorage)
     const mobSel = document.getElementById('setMobilePrintMode');
     if (mobSel) {
@@ -2063,6 +2108,72 @@ async function loadSettingsPage() {
     }
   } catch (err) {
     console.error('Load settings error:', err);
+  }
+}
+
+function renderQrisSettingsPreview(dataUrl) {
+  const img = document.getElementById('qrisPreviewImg');
+  const empty = document.getElementById('qrisPreviewEmpty');
+  const btnDel = document.getElementById('btnRemoveQris');
+  if (!img || !empty || !btnDel) return;
+  if (dataUrl) {
+    img.src = dataUrl;
+    img.classList.remove('d-none');
+    empty.classList.add('d-none');
+    btnDel.classList.remove('d-none');
+  } else {
+    img.src = '';
+    img.classList.add('d-none');
+    empty.classList.remove('d-none');
+    btnDel.classList.add('d-none');
+  }
+}
+
+function handleQrisUpload(input) {
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    const img = new Image();
+    img.onload = async function () {
+      const maxDim = 640;
+      let w = img.width, h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+        else { w = Math.round(w * maxDim / h); h = maxDim; }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+      try {
+        await db.saveSettings({ qris_image: dataUrl });
+        await loadStoreInfo();
+        renderQrisSettingsPreview(dataUrl);
+        showToast('Gambar QRIS konter berhasil disimpan', 'success');
+      } catch (err) {
+        showToast('Gagal menyimpan QRIS: ' + err.message, 'error');
+      }
+      input.value = '';
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function removeQrisImage() {
+  if (!(await showConfirm('Hapus gambar QRIS konter?'))) return;
+  try {
+    await db.saveSettings({ qris_image: '' });
+    await loadStoreInfo();
+    renderQrisSettingsPreview('');
+    showToast('Gambar QRIS dihapus', 'info');
+  } catch (err) {
+    showToast('Gagal menghapus QRIS: ' + err.message, 'error');
   }
 }
 

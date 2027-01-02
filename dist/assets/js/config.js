@@ -1,6 +1,6 @@
 // KONTER POS — Konfigurasi & Helper
 
-const APP_VERSION = 'v2.2.0';
+const APP_VERSION = 'v2.3.0';
 
 // Info toko dinamis (di-load dari database settings)
 let STORE_INFO = {
@@ -14,7 +14,8 @@ let STORE_INFO = {
   printerMode: 'dialog',
   printerName: '',
   paperSize: '58',
-  openDrawer: false
+  openDrawer: false,
+  qrisImage: ''
 };
 
 async function loadStoreInfo() {
@@ -32,7 +33,8 @@ async function loadStoreInfo() {
         printerMode: s.printer_mode || 'dialog',
         printerName: s.printer_name || '',
         paperSize: s.paper_size || '58',
-        openDrawer: s.open_drawer === '1'
+        openDrawer: s.open_drawer === '1',
+        qrisImage: s.qris_image || ''
       };
       applyStoreBranding();
       if (db.isTauri && db.isTauri() && s.lan_server_enabled === '1' && db.startLanServer) {

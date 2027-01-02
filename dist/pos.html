@@ -41,6 +41,10 @@
         <button class="btn btn-sm btn-outline-warning d-none" id="btnKasKeluar" onclick="showExpenseModal()" title="Catat pengeluaran kas dari laci">
           <i class="bi bi-cash-stack"></i> <span class="d-none d-lg-inline">Kas Keluar</span>
         </button>
+        <button class="btn btn-sm btn-outline-light position-relative d-none" id="btnHeldList" onclick="showHeldCartsModal()" title="Transaksi ditahan">
+          <i class="bi bi-pause-circle"></i> <span class="d-none d-lg-inline">Tahanan</span>
+          <span class="badge bg-danger ms-1" id="heldCountBadge">0</span>
+        </button>
         <button class="btn btn-sm btn-outline-info d-none" id="btnMobilePrint" onclick="showMobilePrintModal()" title="Atur printer HP">
           <i class="bi bi-printer"></i>
         </button>
@@ -80,7 +84,10 @@
     <div class="pos-cart" id="posCart">
       <div class="pos-cart-header">
         <span><i class="bi bi-cart"></i> Keranjang</span>
-        <div>
+        <div class="d-flex align-items-center gap-1">
+          <button class="btn btn-sm btn-outline-warning" id="btnHoldCart" onclick="holdCurrentCart()" title="Tahan keranjang sementara">
+            <i class="bi bi-pause-fill"></i> <span class="d-none d-sm-inline">Tahan</span>
+          </button>
           <button class="btn btn-sm btn-outline-light d-none d-md-inline-block" onclick="clearCart()">
             <i class="bi bi-trash3"></i> Kosongkan
           </button>
@@ -129,6 +136,12 @@
           </button>
         </div>
 
+        <div id="qrisShowWrap" class="mb-2 d-none">
+          <button type="button" class="btn btn-outline-dark btn-sm w-100 fw-semibold" onclick="showQrisModal()">
+            <i class="bi bi-qr-code-scan me-1"></i> Tampilkan QRIS Konter
+          </button>
+        </div>
+
         <div id="tunaiSection">
           <label class="form-label small">Jumlah Dibayar</label>
           <input type="text" id="paidAmount" class="form-control" data-rupiah placeholder="0">
@@ -163,6 +176,52 @@
       <span class="fab-total" id="fabTotal">Rp0</span>
     </button>
   </div>
+  </div>
+
+  <!-- Held Carts (Tahan Keranjang) Modal -->
+  <div class="modal fade" id="heldCartsModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-shift">
+      <div class="modal-content modal-shift-content">
+        <div class="modal-header modal-shift-header">
+          <h5 class="modal-title fw-bold"><i class="bi bi-pause-circle"></i> Transaksi Ditahan</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-2">
+          <div id="heldCartsList" class="list-group list-group-flush small"></div>
+        </div>
+        <div class="modal-footer modal-shift-footer">
+          <button class="btn btn-secondary w-100" data-bs-dismiss="modal">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QRIS Konter Display Modal -->
+  <div class="modal fade" id="qrisModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm modal-shift">
+      <div class="modal-content modal-shift-content">
+        <div class="modal-header modal-shift-header">
+          <h5 class="modal-title fw-bold"><i class="bi bi-qr-code"></i> Scan QRIS</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body text-center">
+          <div class="small text-muted mb-1" data-store-name>KONTER POS</div>
+          <div class="fs-4 fw-bold text-primary mb-2" id="qrisModalTotal">Rp0</div>
+          <div class="p-2 bg-white border rounded d-inline-block">
+            <img id="qrisModalImg" src="" alt="QRIS Konter" style="max-width:250px;max-height:320px;width:100%;height:auto;object-fit:contain;">
+          </div>
+          <div class="small text-muted mt-2">Tunjukkan ke pembeli untuk scan pembayaran</div>
+        </div>
+        <div class="modal-footer modal-shift-footer">
+          <div class="d-grid gap-2 w-100">
+            <button class="btn btn-primary fw-bold" onclick="confirmQrisPaid()">
+              <i class="bi bi-check-circle me-1"></i> Sudah Bayar — Proses
+            </button>
+            <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Mobile Printer Mode Modal (HP / LAN) -->
