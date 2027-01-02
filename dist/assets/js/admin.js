@@ -418,8 +418,9 @@ function renderProductsTable() {
         <td><span class="stock-badge ${p.stock <= 0 ? 'stock-empty' : p.stock <= threshold ? 'stock-low' : 'stock-available'}">${p.stock}</span></td>
         <td>${new Date(p.updated_at || p.created_at || Date.now()).toLocaleDateString('id-ID')}</td>
         <td class="text-nowrap">
-          <button class="btn btn-sm btn-outline-primary" onclick="editProduct(${p.id})"><i class="bi bi-pencil"></i></button>${logBtn}
-          <button class="btn btn-sm btn-outline-danger" onclick="deleteProduct(${p.id})"><i class="bi bi-trash3"></i></button>
+          <button class="btn btn-sm btn-outline-success" title="Restok & Kartu Stok" onclick="showRestockModal(${p.id})"><i class="bi bi-plus-slash-minus"></i></button>
+          <button class="btn btn-sm btn-outline-primary" title="Ubah Produk" onclick="editProduct(${p.id})"><i class="bi bi-pencil"></i></button>${logBtn}
+          <button class="btn btn-sm btn-outline-danger" title="Hapus Produk" onclick="deleteProduct(${p.id})"><i class="bi bi-trash3"></i></button>
         </td>
       </tr>`;
     }).join('');
@@ -497,6 +498,89 @@ async function deleteProduct(id) {
     loadDashboard();
   } catch (err) {
     showToast('Gagal menghapus: ' + err.message, 'error');
+  }
+}
+
+// ── Quick Restock & Kartu Stok Modal ──
+async function showRestockModal(productId) {
+  const product = allProducts.find(p => p.id === productId) || await db.getProduct(productId);
+  if (!product) return;
+  document.getElementById('restockProductId').value = product.id;
+  document.getElementById('restockProductName').textContent = product.name;
+  document.getElementById('restockCurrentStock').textContent = 'Stok: ' + product.stock;
+  document.getElementById('restockQty').value = '';
+  document.getElementById('restockNote').value = '';
+  await renderRestockHistory(product.id);
+  new bootstrap.Modal(document.getElementById('restockModal')).show();
+  setTimeout(() => document.getElementById('restockQty').focus(), 250);
+}
+
+function quickSetRestock(val) {
+  const el = document.getElementById('restockQty');
+  if (el) {
+    el.value = String((parseInt(el.value, 10) || 0) + val);
+    el.focus();
+  }
+}
+
+async function submitRestock() {
+  const id = parseInt(document.getElementById('restockProductId').value, 10);
+  const qty = parseInt(document.getElementById('restockQty').value, 10);
+  const note = document.getElementById('restockNote').value.trim();
+  if (!id || !qty || isNaN(qty)) {
+    showToast('Masukkan jumlah tambah/kurangi stok (tidak boleh 0)', 'warning');
+    return;
+  }
+  const btn = document.getElementById('btnSubmitRestock');
+  btn.disabled = true;
+  try {
+    const res = await db.restockProduct(id, qty, note, getCurrentUser() || 'admin');
+    document.getElementById('restockCurrentStock').textContent = 'Stok: ' + res.stock_after;
+    document.getElementById('restockQty').value = '';
+    document.getElementById('restockNote').value = '';
+    showToast(`Stok ${res.name} diperbarui (${res.stock_before} → ${res.stock_after})`, 'success');
+    await renderRestockHistory(id);
+    loadProductsTable();
+    loadDashboard();
+  } catch (err) {
+    showToast('Gagal update stok: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function renderRestockHistory(productId) {
+  const listEl = document.getElementById('restockHistoryList');
+  try {
+    const logs = await db.getStockLogs(productId, 20);
+    if (!logs.length) {
+      listEl.innerHTML = '<div class="text-center text-muted py-3">Belum ada riwayat pergerakan stok</div>';
+      return;
+    }
+    const reasonBadge = r => {
+      if (r === 'restok') return '<span class="badge bg-success">Restok</span>';
+      if (r === 'penjualan') return '<span class="badge bg-primary">Jual</span>';
+      if (r === 'refund') return '<span class="badge bg-info text-dark">Refund</span>';
+      if (r === 'koreksi') return '<span class="badge bg-warning text-dark">Koreksi</span>';
+      return '<span class="badge bg-secondary">Edit</span>';
+    };
+    listEl.innerHTML = logs.map(l => {
+      const sign = l.change_qty > 0 ? '+' + l.change_qty : String(l.change_qty);
+      const cls = l.change_qty > 0 ? 'text-success' : 'text-danger';
+      return `<div class="list-group-item d-flex justify-content-between align-items-center px-1 py-2">
+        <div>
+          ${reasonBadge(l.reason)}
+          <span class="ms-1">${escapeHtml(l.note || '-')}</span>
+          <div class="text-muted" style="font-size:0.74rem;">${new Date(l.created_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} • ${escapeHtml(l.created_by || 'admin')}</div>
+        </div>
+        <div class="text-end text-nowrap">
+          <div class="fw-bold ${cls}">${sign}</div>
+          <div class="text-muted" style="font-size:0.72rem;">${l.stock_before} → ${l.stock_after}</div>
+        </div>
+      </div>`;
+    }).join('');
+  } catch (err) {
+    listEl.innerHTML = '<div class="text-danger small py-2">Gagal memuat riwayat stok</div>';
   }
 }
 
@@ -1738,6 +1822,35 @@ async function showShiftDetail(shiftId) {
         </div>
       `;
     }
+
+    window._lastShiftDetailForPrint = {
+      shiftId: shift.id,
+      openedBy: shift.opened_by || 'kasir',
+      closedBy: shift.closed_by || '-',
+      openedAt: shift.opened_at,
+      closedAt: shift.closed_at || '',
+      txCount: sales.count,
+      totalSales: sales.total,
+      totalTunai: sales.total_tunai,
+      totalQris: sales.total_qris,
+      totalDiscount: shiftTrans.reduce((s, t) => s + (t.discount || 0), 0),
+      openingCash: shift.opening_cash || 0,
+      expenseTotal,
+      expectedCash,
+      closingCash: shift.closing_cash !== null ? shift.closing_cash : 0,
+      difference: diff,
+      notes: shift.notes || '',
+      expenses
+    };
+
+    html += `
+      <hr>
+      <div class="d-flex justify-content-end">
+        <button class="btn btn-sm btn-primary" onclick="printShiftReceipt(window._lastShiftDetailForPrint)">
+          <i class="bi bi-printer"></i> Cetak Struk Shift
+        </button>
+      </div>
+    `;
 
     document.getElementById('shiftDetail').innerHTML = html;
     new bootstrap.Modal(document.getElementById('shiftDetailModal')).show();

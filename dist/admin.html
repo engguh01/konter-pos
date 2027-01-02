@@ -749,6 +749,50 @@
     </div>
   </div>
 
+  <!-- Quick Restock & Kartu Stok Modal -->
+  <div class="modal fade" id="restockModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-shift">
+      <div class="modal-content modal-shift-content">
+        <div class="modal-header modal-shift-header">
+          <h5 class="modal-title"><i class="bi bi-box-arrow-in-down"></i> Restok & Kartu Stok</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="restockProductId">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-bold text-primary" id="restockProductName">-</span>
+            <span class="badge bg-secondary" id="restockCurrentStock">Stok: 0</span>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Tambah / Kurangi Stok <span class="text-muted fw-normal">(pakai minus utk koreksi, cth: -2)</span></label>
+            <div class="input-group">
+              <input type="number" id="restockQty" class="form-control" placeholder="Cth: 20">
+              <button class="btn btn-success" type="button" id="btnSubmitRestock" onclick="submitRestock()">
+                <i class="bi bi-check-lg"></i> Simpan
+              </button>
+            </div>
+            <div class="d-flex gap-1 mt-1">
+              <button type="button" class="btn btn-xs btn-outline-success py-0 px-2" onclick="quickSetRestock(5)">+5</button>
+              <button type="button" class="btn btn-xs btn-outline-success py-0 px-2" onclick="quickSetRestock(10)">+10</button>
+              <button type="button" class="btn btn-xs btn-outline-success py-0 px-2" onclick="quickSetRestock(20)">+20</button>
+              <button type="button" class="btn btn-xs btn-outline-success py-0 px-2" onclick="quickSetRestock(50)">+50</button>
+              <button type="button" class="btn btn-xs btn-outline-success py-0 px-2" onclick="quickSetRestock(100)">+100</button>
+            </div>
+          </div>
+          <div class="mb-3">
+            <input type="text" id="restockNote" class="form-control form-control-sm" placeholder="Catatan opsional (cth: Kulakan agen, stok opname...)" onkeydown="if(event.key==='Enter') submitRestock()">
+          </div>
+          <hr class="my-2">
+          <div class="small fw-bold text-muted mb-2"><i class="bi bi-clock-history"></i> Riwayat Kartu Stok (20 Terakhir)</div>
+          <div id="restockHistoryList" class="list-group list-group-flush small"></div>
+        </div>
+        <div class="modal-footer modal-shift-footer">
+          <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Product Modal -->
   <div class="modal fade" id="productModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered modal-shift">

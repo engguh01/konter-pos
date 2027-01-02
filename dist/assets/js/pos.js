@@ -161,8 +161,47 @@ document.querySelectorAll('.payment-methods .btn').forEach(btn => {
 });
 
 document.getElementById('paidAmount').addEventListener('input', updateSummary);
+document.getElementById('paidAmount').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    processPayment();
+  }
+});
 document.getElementById('discountInput').addEventListener('input', updateSummary);
 document.getElementById('discountType').addEventListener('change', updateSummary);
+
+// Keyboard Shortcuts Kasir (F2 Cari, F8 Bayar, F9 Cetak Struk Terakhir, Esc Tutup)
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'F2') {
+    e.preventDefault();
+    const s = document.getElementById('searchProduct');
+    if (s) { s.focus(); s.select(); }
+  } else if (e.key === 'F8') {
+    e.preventDefault();
+    if (!cart.length) {
+      showToast('Keranjang masih kosong', 'warning');
+      return;
+    }
+    const total = getTotal();
+    const paid = selectedPayment === 'qris' ? total : getPaidAmount();
+    if (selectedPayment === 'tunai' && paid < total) {
+      const paidEl = document.getElementById('paidAmount');
+      if (paidEl) { paidEl.focus(); paidEl.select(); }
+      showToast('Masukkan jumlah dibayar lalu tekan Enter atau F8 lagi', 'info');
+    } else {
+      processPayment();
+    }
+  } else if (e.key === 'F9') {
+    e.preventDefault();
+    if (lastTransaction) {
+      printLastReceipt();
+    } else {
+      showToast('Belum ada transaksi terakhir untuk dicetak', 'info');
+    }
+  } else if (e.key === 'Escape') {
+    if (window.innerWidth < 768) closeMobileCart();
+  }
+});
 
 // Cart functions
 function setQuickCash(amount) {
@@ -885,6 +924,41 @@ async function prepareBackup(shiftId, closingCash, notes, closedBy) {
     console.error('Backup data prepare error:', e);
     _backupData = null;
   }
+}
+
+function printLastShiftReceipt() {
+  const d = _backupData;
+  if (!d) { showToast('Data rekap shift belum siap, tunggu sebentar...', 'warning'); return; }
+  const completed = (d.transactions || []).filter(t => t.status === 'completed');
+  let tunai = 0, qris = 0, disc = 0;
+  completed.forEach(t => {
+    if (t.payment_method === 'tunai') tunai += t.total_amount;
+    else qris += t.total_amount;
+    disc += (t.discount || 0);
+  });
+  const expenses = d.expenses || [];
+  const expenseTotal = expenses.reduce((s, e) => s + (parseInt(e.amount, 10) || 0), 0);
+  const opening = d.shiftData.opening_cash || 0;
+  const expected = opening + tunai - expenseTotal;
+  printShiftReceipt({
+    shiftId: d.shiftId,
+    openedBy: d.shiftData.opened_by || 'kasir',
+    closedBy: d.closedBy || 'kasir',
+    openedAt: d.shiftData.opened_at,
+    closedAt: d.shiftData.closed_at || db.now().toISOString(),
+    txCount: completed.length,
+    totalSales: completed.reduce((s, t) => s + t.total_amount, 0),
+    totalTunai: tunai,
+    totalQris: qris,
+    totalDiscount: disc,
+    openingCash: opening,
+    expenseTotal,
+    expectedCash: expected,
+    closingCash: d.closingCash,
+    difference: d.closingCash - expected,
+    notes: d.notes || '',
+    expenses
+  });
 }
 
 async function downloadBackup() {

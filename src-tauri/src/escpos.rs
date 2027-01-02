@@ -383,9 +383,127 @@ pub fn list_printers() -> Result<Vec<String>, String> {
     platform::list_printers()
 }
 
+#[derive(Debug, Deserialize)]
+pub struct ShiftExpenseLine {
+    pub description: String,
+    pub amount: i64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ShiftReceiptPayload {
+    pub store_name: String,
+    pub shift_id: i64,
+    #[serde(default)]
+    pub opened_by: String,
+    #[serde(default)]
+    pub closed_by: String,
+    #[serde(default)]
+    pub opened_at: String,
+    #[serde(default)]
+    pub closed_at: String,
+    #[serde(default)]
+    pub tx_count: i64,
+    #[serde(default)]
+    pub total_sales: i64,
+    #[serde(default)]
+    pub total_tunai: i64,
+    #[serde(default)]
+    pub total_qris: i64,
+    #[serde(default)]
+    pub total_discount: i64,
+    #[serde(default)]
+    pub opening_cash: i64,
+    #[serde(default)]
+    pub expense_total: i64,
+    #[serde(default)]
+    pub expected_cash: i64,
+    #[serde(default)]
+    pub closing_cash: i64,
+    #[serde(default)]
+    pub difference: i64,
+    #[serde(default)]
+    pub notes: String,
+    #[serde(default)]
+    pub expenses: Vec<ShiftExpenseLine>,
+    #[serde(default = "default_paper_size")]
+    pub paper_size: String,
+}
+
+pub fn build_shift_receipt_bytes(p: &ShiftReceiptPayload) -> Vec<u8> {
+    let lw = line_width_for(&p.paper_size);
+    let divider = format!("{}\n", "-".repeat(lw));
+    let mut buf = Vec::with_capacity(512);
+
+    buf.extend_from_slice(&[0x1B, 0x40]); // Init
+    buf.extend_from_slice(&[0x1B, 0x61, 0x01]); // Center
+    buf.extend_from_slice(&[0x1B, 0x45, 0x01]); // Bold
+    buf.extend_from_slice(b"REKAP TUTUP SHIFT\n");
+    buf.extend_from_slice(&[0x1B, 0x45, 0x00]);
+    buf.extend_from_slice(&[0x1B, 0x21, 0x18]); // Double height + bold
+    buf.extend_from_slice(sanitize_ascii(&p.store_name).as_bytes());
+    buf.push(b'\n');
+    buf.extend_from_slice(&[0x1B, 0x21, 0x00]);
+    buf.extend_from_slice(format!("Shift #{}\n", p.shift_id).as_bytes());
+    buf.extend_from_slice(divider.as_bytes());
+
+    buf.extend_from_slice(&[0x1B, 0x61, 0x00]); // Left
+    buf.extend_from_slice(format_lr("Buka", &p.opened_at, lw).as_bytes());
+    buf.extend_from_slice(format_lr("Tutup", &p.closed_at, lw).as_bytes());
+    buf.extend_from_slice(format_lr("Kasir", &format!("{} / {}", p.opened_by, p.closed_by), lw).as_bytes());
+    buf.extend_from_slice(divider.as_bytes());
+
+    buf.extend_from_slice(format_lr("Transaksi", &format!("{} trx", p.tx_count), lw).as_bytes());
+    buf.extend_from_slice(&[0x1B, 0x45, 0x01]);
+    buf.extend_from_slice(format_lr("Total Omset", &format_rp(p.total_sales), lw).as_bytes());
+    buf.extend_from_slice(&[0x1B, 0x45, 0x00]);
+    buf.extend_from_slice(format_lr("  Tunai", &format_rp(p.total_tunai), lw).as_bytes());
+    buf.extend_from_slice(format_lr("  QRIS", &format_rp(p.total_qris), lw).as_bytes());
+    if p.total_discount > 0 {
+        buf.extend_from_slice(format_lr("  Diskon", &format_rp(p.total_discount), lw).as_bytes());
+    }
+    buf.extend_from_slice(divider.as_bytes());
+
+    buf.extend_from_slice(format_lr("Uang Awal", &format_rp(p.opening_cash), lw).as_bytes());
+    buf.extend_from_slice(format_lr("Kas Keluar", &format_rp(-p.expense_total), lw).as_bytes());
+    if !p.expenses.is_empty() {
+        for ex in &p.expenses {
+            let label = format!(" - {}", sanitize_ascii(&ex.description));
+            buf.extend_from_slice(format_lr(&label, &format_rp(ex.amount), lw).as_bytes());
+        }
+    }
+    buf.extend_from_slice(format_lr("Diharapkan", &format_rp(p.expected_cash), lw).as_bytes());
+    buf.extend_from_slice(format_lr("Uang Akhir", &format_rp(p.closing_cash), lw).as_bytes());
+
+    let diff_status = if p.difference == 0 {
+        "PAS".to_string()
+    } else if p.difference > 0 {
+        format!("+{} (LEBIH)", format_rp(p.difference))
+    } else {
+        format!("{} (KURANG)", format_rp(p.difference))
+    };
+    buf.extend_from_slice(&[0x1B, 0x45, 0x01]);
+    buf.extend_from_slice(format_lr("Selisih", &diff_status, lw).as_bytes());
+    buf.extend_from_slice(&[0x1B, 0x45, 0x00]);
+
+    if !p.notes.trim().is_empty() {
+        buf.extend_from_slice(divider.as_bytes());
+        buf.extend_from_slice(format!("Catatan: {}\n", sanitize_ascii(&p.notes)).as_bytes());
+    }
+    buf.extend_from_slice(divider.as_bytes());
+    buf.extend_from_slice(&[0x1B, 0x64, 0x04]); // Feed 4 lines
+    buf.extend_from_slice(&[0x1D, 0x56, 0x42, 0x00]); // Partial cut
+    buf
+}
+
 #[tauri::command]
 pub fn print_escpos_receipt(printer_name: String, payload: ReceiptPayload) -> Result<(), String> {
     let bytes = build_receipt_bytes(&payload);
+    platform::send_raw_bytes(&printer_name, &bytes)
+}
+
+#[tauri::command]
+pub fn print_escpos_shift(printer_name: String, payload: ShiftReceiptPayload) -> Result<(), String> {
+    let bytes = build_shift_receipt_bytes(&payload);
     platform::send_raw_bytes(&printer_name, &bytes)
 }
 

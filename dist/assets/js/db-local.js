@@ -3,7 +3,7 @@
 
 const SQLITE_DB = 'sqlite:konter_pos.db';
 const IDB_NAME = 'konter_pos';
-const IDB_VER = 2;
+const IDB_VER = 3;
 
 const DEFAULT_SETTINGS = {
   store_name: 'KONTER POS',
@@ -290,6 +290,11 @@ function openIDB() {
       if (!d.objectStoreNames.contains('shift_expenses')) {
         const s = d.createObjectStore('shift_expenses', { keyPath: 'id', autoIncrement: true });
         s.createIndex('idx_shift_id', 'shift_id', { unique: false });
+        s.createIndex('idx_created_at', 'created_at', { unique: false });
+      }
+      if (!d.objectStoreNames.contains('stock_logs')) {
+        const s = d.createObjectStore('stock_logs', { keyPath: 'id', autoIncrement: true });
+        s.createIndex('idx_product_id', 'product_id', { unique: false });
         s.createIndex('idx_created_at', 'created_at', { unique: false });
       }
     };
@@ -832,6 +837,9 @@ const db = {
           'UPDATE products SET name = $1, price = $2, cost_price = $3, stock = $4, category_id = $5, barcode = $6, updated_at = $7 WHERE id = $8',
           [next.name, next.price, next.cost_price, next.stock, next.category_id, next.barcode, next.updated_at, id]
         );
+        if (next.stock !== cur.stock) {
+          await db.addStockLog(id, next.name, next.stock - cur.stock, cur.stock, next.stock, 'edit', 'Edit manual produk', updates._by || 'admin');
+        }
       } catch (e) {
         if (String(e).toLowerCase().includes('unique')) {
           throw new Error('Barcode sudah digunakan produk lain');
@@ -859,7 +867,78 @@ const db = {
       }
     }
     await idbPutOne('products', merged);
+    if (merged.stock !== existing.stock) {
+      await db.addStockLog(id, merged.name, merged.stock - existing.stock, existing.stock, merged.stock, 'edit', 'Edit manual produk', updates._by || 'admin');
+    }
     return merged;
+  },
+
+  // ── Stock Logs & Quick Restock (Kartu Stok) ──
+  async addStockLog(productId, productName, changeQty, stockBefore, stockAfter, reason, note, createdBy) {
+    if (!productId || !changeQty) return null;
+    const now = localNowISO();
+    const rec = {
+      product_id: productId,
+      product_name: String(productName || ''),
+      change_qty: parseInt(changeQty, 10) || 0,
+      stock_before: parseInt(stockBefore, 10) || 0,
+      stock_after: parseInt(stockAfter, 10) || 0,
+      reason: reason || 'restok',
+      note: String(note || '').trim(),
+      created_by: createdBy || 'admin',
+      created_at: now
+    };
+    try {
+      if (useSqlBackend()) {
+        const res = await sqlExecute(
+          `INSERT INTO stock_logs (product_id, product_name, change_qty, stock_before, stock_after, reason, note, created_by, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          [rec.product_id, rec.product_name, rec.change_qty, rec.stock_before, rec.stock_after, rec.reason, rec.note, rec.created_by, rec.created_at]
+        );
+        return Object.assign({ id: res.lastInsertId }, rec);
+      }
+      const id = await idbAddOne('stock_logs', rec);
+      return Object.assign({ id }, rec);
+    } catch (e) {
+      console.warn('addStockLog warning:', e);
+      return null;
+    }
+  },
+
+  async restockProduct(productId, qtyDelta, note, createdBy) {
+    const delta = parseInt(qtyDelta, 10);
+    if (!delta || isNaN(delta)) throw new Error('Jumlah perubahan stok tidak valid');
+    const prod = await db.getProduct(productId);
+    if (!prod) throw new Error('Produk tidak ditemukan');
+    const before = parseInt(prod.stock, 10) || 0;
+    const after = Math.max(0, before + delta);
+    const now = localNowISO();
+    const reason = delta > 0 ? 'restok' : 'koreksi';
+
+    if (useSqlBackend()) {
+      await sqlExecute('UPDATE products SET stock = $1, updated_at = $2 WHERE id = $3', [after, now, productId]);
+    } else {
+      prod.stock = after;
+      prod.updated_at = now;
+      await idbPutOne('products', prod);
+    }
+    await db.addStockLog(productId, prod.name, after - before, before, after, reason, note || (delta > 0 ? 'Restok masuk' : 'Koreksi stok'), createdBy || 'admin');
+    return { id: productId, name: prod.name, stock_before: before, stock_after: after, change_qty: after - before };
+  },
+
+  async getStockLogs(productId, limit) {
+    limit = limit || 100;
+    if (useSqlBackend()) {
+      if (productId) {
+        return sqlSelect('SELECT * FROM stock_logs WHERE product_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2', [productId, limit]);
+      }
+      return sqlSelect('SELECT * FROM stock_logs ORDER BY created_at DESC, id DESC LIMIT $1', [limit]);
+    }
+    const rows = productId
+      ? await idbGetAllByIndex('stock_logs', 'idx_product_id', productId)
+      : await idbGetAll('stock_logs');
+    rows.sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '') || (b.id - a.id));
+    return rows.slice(0, limit);
   },
 
   async deleteProduct(id) {
@@ -1001,10 +1080,14 @@ const db = {
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
           [txId, item.product_id, item.product_name, item.price, costPrice, item.quantity, item.subtotal, note]
         );
+        const prevRows = await sqlSelect('SELECT stock FROM products WHERE id = $1', [item.product_id]);
+        const stockBefore = prevRows.length ? (parseInt(prevRows[0].stock, 10) || 0) : 0;
+        const stockAfter = Math.max(0, stockBefore - item.quantity);
         await sqlExecute(
-          'UPDATE products SET stock = MAX(0, stock - $1), updated_at = $2 WHERE id = $3',
-          [item.quantity, createdAt, item.product_id]
+          'UPDATE products SET stock = $1, updated_at = $2 WHERE id = $3',
+          [stockAfter, createdAt, item.product_id]
         );
+        await db.addStockLog(item.product_id, item.product_name, stockAfter - stockBefore, stockBefore, stockAfter, 'penjualan', 'Trx #' + String(txId).padStart(6, '0'), cashierUsername || 'kasir');
         if (note && item.product_id) {
           await db.logProductDevice(item.product_id, note);
         }
@@ -1102,7 +1185,11 @@ const db = {
       const now = localNowISO();
       for (const it of items) {
         if (it.product_id) {
-          await sqlExecute('UPDATE products SET stock = stock + $1, updated_at = $2 WHERE id = $3', [it.quantity, now, it.product_id]);
+          const prevRows = await sqlSelect('SELECT stock FROM products WHERE id = $1', [it.product_id]);
+          const stockBefore = prevRows.length ? (parseInt(prevRows[0].stock, 10) || 0) : 0;
+          const stockAfter = stockBefore + it.quantity;
+          await sqlExecute('UPDATE products SET stock = $1, updated_at = $2 WHERE id = $3', [stockAfter, now, it.product_id]);
+          await db.addStockLog(it.product_id, it.product_name, it.quantity, stockBefore, stockAfter, 'refund', 'Refund #' + String(id).padStart(6, '0'), 'admin');
         }
       }
       trans.status = 'refunded';
@@ -1484,6 +1571,23 @@ const db = {
       });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.error || 'Gagal cetak ke printer PC');
+      return data;
+    }
+    throw new Error('Direct print ESC/POS hanya tersedia di aplikasi desktop Tauri atau jaringan LAN.');
+  },
+
+  async printEscposShift(printerName, payload) {
+    if (isTauriEnv()) {
+      return tauriInvoke('print_escpos_shift', { printerName, payload });
+    }
+    if (_isLanMode) {
+      const resp = await fetch('/api/print-shift', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ printerName, payload })
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || 'Gagal cetak struk shift ke printer PC');
       return data;
     }
     throw new Error('Direct print ESC/POS hanya tersedia di aplikasi desktop Tauri atau jaringan LAN.');

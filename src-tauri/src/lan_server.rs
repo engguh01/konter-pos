@@ -1,4 +1,4 @@
-use crate::escpos::{self, ReceiptPayload};
+use crate::escpos::{self, ReceiptPayload, ShiftReceiptPayload};
 use serde::{Deserialize, Serialize};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePoolOptions};
 use sqlx::{Column, Row, TypeInfo, ValueRef};
@@ -60,6 +60,13 @@ struct LanPrintRequest {
     #[serde(rename = "printerName")]
     printer_name: String,
     payload: ReceiptPayload,
+}
+
+#[derive(Deserialize)]
+struct LanShiftPrintRequest {
+    #[serde(rename = "printerName")]
+    printer_name: String,
+    payload: ShiftReceiptPayload,
 }
 
 fn bind_value<'q>(
@@ -276,6 +283,30 @@ fn handle_request(
             }
         };
         match escpos::print_escpos_receipt(parsed.printer_name, parsed.payload) {
+            Ok(_) => {
+                let _ = req.respond(json_response(200, r#"{"ok":true}"#.to_string()));
+            }
+            Err(e) => {
+                let _ = req.respond(json_response(500, serde_json::json!({ "error": e }).to_string()));
+            }
+        }
+        return;
+    }
+
+    if path_only == "/api/print-shift" && method == Method::Post {
+        let mut body = String::new();
+        if req.as_reader().read_to_string(&mut body).is_err() {
+            let _ = req.respond(json_response(400, r#"{"error":"Body tidak valid"}"#.to_string()));
+            return;
+        }
+        let parsed: LanShiftPrintRequest = match serde_json::from_str(&body) {
+            Ok(p) => p,
+            Err(e) => {
+                let _ = req.respond(json_response(400, serde_json::json!({ "error": e.to_string() }).to_string()));
+                return;
+            }
+        };
+        match escpos::print_escpos_shift(parsed.printer_name, parsed.payload) {
             Ok(_) => {
                 let _ = req.respond(json_response(200, r#"{"ok":true}"#.to_string()));
             }

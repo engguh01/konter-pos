@@ -57,7 +57,7 @@
     </div>
     <div class="search-box pos-search mt-2">
       <i class="bi bi-search search-icon"></i>
-      <input type="text" id="searchProduct" class="form-control" placeholder="Cari produk, barcode, atau tipe HP..." autocomplete="off">
+      <input type="text" id="searchProduct" class="form-control" placeholder="Cari produk, barcode, atau tipe HP... (F2)" autocomplete="off">
     </div>
     <div id="categoryFilterBar" class="category-filter-bar mt-2"></div>
   </div>
@@ -146,7 +146,7 @@
         </div>
 
         <button class="btn btn-primary w-100 mt-2 py-2 fw-bold" onclick="processPayment()">
-          <i class="bi bi-check-lg"></i> BAYAR
+          <i class="bi bi-check-lg"></i> BAYAR <span class="d-none d-lg-inline small opacity-75">(F8)</span>
         </button>
       </div>
     </div>
@@ -279,7 +279,7 @@
         <div class="modal-footer modal-shift-footer">
           <div class="d-grid gap-2 w-100">
             <button class="btn btn-primary" onclick="printLastReceipt()">
-              <i class="bi bi-printer"></i> Cetak Struk
+              <i class="bi bi-printer"></i> Cetak Struk <span class="d-none d-lg-inline small opacity-75">(F9)</span>
             </button>
             <button class="btn btn-outline-primary" onclick="downloadLastReceipt()">
               <i class="bi bi-download"></i> Download Struk
@@ -363,8 +363,15 @@
           <div id="closeSuccessInfo" class="text-muted small"></div>
         </div>
         <div class="modal-footer modal-shift-footer">
-          <button class="btn btn-success" onclick="downloadBackup()" id="backupDownloadBtn"><i class="bi bi-download me-1"></i> Download Backup XLS</button>
-          <button class="btn btn-primary" data-bs-dismiss="modal">Oke</button>
+          <div class="d-grid gap-2 w-100">
+            <button class="btn btn-primary" onclick="printLastShiftReceipt()">
+              <i class="bi bi-printer me-1"></i> Cetak Struk Shift
+            </button>
+            <button class="btn btn-success" onclick="downloadBackup()" id="backupDownloadBtn">
+              <i class="bi bi-download me-1"></i> Download Backup XLS
+            </button>
+            <button class="btn btn-secondary" data-bs-dismiss="modal">Selesai</button>
+          </div>
         </div>
       </div>
     </div>

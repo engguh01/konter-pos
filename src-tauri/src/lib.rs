@@ -396,6 +396,27 @@ fn db_migrations() -> Vec<Migration> {
             CREATE INDEX IF NOT EXISTS idx_shift_expenses_date ON shift_expenses(created_at);
         "#,
         kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 4,
+        description: "add_stock_logs",
+        sql: r#"
+            CREATE TABLE IF NOT EXISTS stock_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+                product_name TEXT NOT NULL,
+                change_qty INTEGER NOT NULL,
+                stock_before INTEGER NOT NULL DEFAULT 0,
+                stock_after INTEGER NOT NULL DEFAULT 0,
+                reason TEXT NOT NULL DEFAULT 'restok',
+                note TEXT DEFAULT '',
+                created_by TEXT NOT NULL DEFAULT 'admin',
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_stock_logs_product ON stock_logs(product_id);
+            CREATE INDEX IF NOT EXISTS idx_stock_logs_date ON stock_logs(created_at);
+        "#,
+        kind: MigrationKind::Up,
     }]
 }
 
@@ -436,6 +457,7 @@ pub fn run() {
             install_app_update,
             escpos::list_printers,
             escpos::print_escpos_receipt,
+            escpos::print_escpos_shift,
             escpos::test_escpos_printer,
             lan_server::start_lan_server,
             lan_server::stop_lan_server,
