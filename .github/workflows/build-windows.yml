@@ -45,10 +45,7 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Konter POS v__VERSION__'
           releaseBody: |
-            - Fitur baru Tahan Keranjang (Hold / Parkir Transaksi): tahan antrean pembeli yang masih menunggu pemasangan TG/Hydrogel untuk melayani pembeli lain, lalu panggil lagi 1 klik
-            - Fitur baru Tampilkan Gambar QRIS Konter di POS: upload gambar QRIS di Admin -> Pengaturan, otomatis muncul tombol Tampilkan QRIS + nominal total saat metode QRIS dipilih (sinkron ke PC & HP LAN)
-            - Fitur baru Top 10 Produk Terlaris di halaman Laporan Transaksi (otomatis mengikuti filter tanggal & kategori)
-            - Custom Modern Dropdown di seluruh halaman POS & Admin menggantikan dropdown bawaan browser, serta 100% modal/notifikasi kustom tanpa popup bawaan browser
+            - Perbesar tampilan popup QRIS di POS Kasir (lebar modal hingga 480px, gambar QRIS hingga 380x460px, nominal total lebih besar) agar lebih mudah di-scan pembeli di layar desktop maupun HP/tablet
           releaseDraft: false
           prerelease: false
 

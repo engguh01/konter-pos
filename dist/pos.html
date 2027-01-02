@@ -198,23 +198,23 @@
 
   <!-- QRIS Konter Display Modal -->
   <div class="modal fade" id="qrisModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered modal-sm modal-shift">
+    <div class="modal-dialog modal-dialog-centered modal-shift" style="max-width:480px;">
       <div class="modal-content modal-shift-content">
         <div class="modal-header modal-shift-header">
           <h5 class="modal-title fw-bold"><i class="bi bi-qr-code"></i> Scan QRIS</h5>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
         </div>
-        <div class="modal-body text-center">
+        <div class="modal-body text-center py-3">
           <div class="small text-muted mb-1" data-store-name>KONTER POS</div>
-          <div class="fs-4 fw-bold text-primary mb-2" id="qrisModalTotal">Rp0</div>
-          <div class="p-2 bg-white border rounded d-inline-block">
-            <img id="qrisModalImg" src="" alt="QRIS Konter" style="max-width:250px;max-height:320px;width:100%;height:auto;object-fit:contain;">
+          <div class="fs-2 fw-bold text-primary mb-3" id="qrisModalTotal">Rp0</div>
+          <div class="p-3 bg-white border rounded d-inline-block shadow-sm">
+            <img id="qrisModalImg" src="" alt="QRIS Konter" style="max-width:380px;max-height:460px;width:100%;height:auto;object-fit:contain;">
           </div>
-          <div class="small text-muted mt-2">Tunjukkan ke pembeli untuk scan pembayaran</div>
+          <div class="small text-muted mt-3">Tunjukkan ke pembeli untuk scan pembayaran</div>
         </div>
         <div class="modal-footer modal-shift-footer">
           <div class="d-grid gap-2 w-100">
-            <button class="btn btn-primary fw-bold" onclick="confirmQrisPaid()">
+            <button class="btn btn-primary fw-bold py-2" onclick="confirmQrisPaid()">
               <i class="bi bi-check-circle me-1"></i> Sudah Bayar — Proses
             </button>
             <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
