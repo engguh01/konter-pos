@@ -48,6 +48,7 @@ jobs:
             - Fitur baru Tahan Keranjang (Hold / Parkir Transaksi): tahan antrean pembeli yang masih menunggu pemasangan TG/Hydrogel untuk melayani pembeli lain, lalu panggil lagi 1 klik
             - Fitur baru Tampilkan Gambar QRIS Konter di POS: upload gambar QRIS di Admin -> Pengaturan, otomatis muncul tombol Tampilkan QRIS + nominal total saat metode QRIS dipilih (sinkron ke PC & HP LAN)
             - Fitur baru Top 10 Produk Terlaris di halaman Laporan Transaksi (otomatis mengikuti filter tanggal & kategori)
+            - Custom Modern Dropdown di seluruh halaman POS & Admin menggantikan dropdown bawaan browser, serta 100% modal/notifikasi kustom tanpa popup bawaan browser
           releaseDraft: false
           prerelease: false
 
